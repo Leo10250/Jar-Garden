@@ -15,6 +15,12 @@ run/main_scene="uid://b43f17faj48q1"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
+boot_splash/show_image.web=false
+boot_splash/bg_color.web=Color(0.988, 0.961, 0.875, 1)
+
+[audio]
+
+general/default_playback_type.web=0
 
 [display]
 
@@ -23,6 +29,10 @@ window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[editor]
+
+import/use_multiple_threads.windows=false
 
 [physics]
 
@@ -37,3 +47,5 @@ locale/translations=PackedStringArray("res://localization/en.po", "res://localiz
 
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
+renderer/rendering_method.web="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

@@ -1,0 +1,108 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/garden_journal.gd" id="1_journal"]
+[ext_resource type="Script" path="res://scripts/safe_area_container.gd" id="2_safe"]
+
+[node name="GardenJournal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_journal")
+
+[node name="Scrim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.15, 0.12, 0.68)
+
+[node name="Safe" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("2_safe")
+base_margins = Vector4(24, 32, 24, 32)
+
+[node name="Paper" type="PanelContainer" parent="Safe"]
+layout_mode = 2
+theme_type_variation = &"ModalPanel"
+
+[node name="Margin" type="MarginContainer" parent="Safe/Paper"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="Layout" type="VBoxContainer" parent="Safe/Paper/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Banner" type="PanelContainer" parent="Safe/Paper/Margin/Layout"]
+layout_mode = 2
+theme_type_variation = &"HeaderPanel"
+
+[node name="Inset" type="MarginContainer" parent="Safe/Paper/Margin/Layout/Banner"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 18
+
+[node name="Heading" type="HBoxContainer" parent="Safe/Paper/Margin/Layout/Banner/Inset"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Copy" type="VBoxContainer" parent="Safe/Paper/Margin/Layout/Banner/Inset/Heading"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="Kicker" type="Label" parent="Safe/Paper/Margin/Layout/Banner/Inset/Heading/Copy"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"StallKickerLabel"
+autowrap_mode = 3
+
+[node name="Title" type="Label" parent="Safe/Paper/Margin/Layout/Banner/Inset/Heading/Copy"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"StallTitleLabel"
+autowrap_mode = 3
+
+[node name="Close" type="Button" parent="Safe/Paper/Margin/Layout/Banner/Inset/Heading"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 60)
+layout_mode = 2
+size_flags_vertical = 4
+theme_type_variation = &"CoralButton"
+text = "UI_CLOSE"
+
+[node name="Tabs" type="GridContainer" parent="Safe/Paper/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 4
+
+[node name="Scroll" type="ScrollContainer" parent="Safe/Paper/Margin/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="Rows" type="VBoxContainer" parent="Safe/Paper/Margin/Layout/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 14

@@ -6,6 +6,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "WEB_TEMPORARY_SAVE"
+msgstr "浏览器无法保存数据，关闭页面后花园进度将丢失。"
+
 msgid "UI_STALL_KICKER"
 msgstr "你的花园"
 
@@ -325,7 +328,7 @@ msgid "PLANT_TINY_GARDENER_NAME"
 msgstr "迷你园丁"
 
 msgid "PLANT_TINY_GARDENER_DESCRIPTION"
-msgstr "戴着遮阳帽、拿着迷你水壶的矮豆小帮手。"
+msgstr "系着绿围巾的小帮手，喜欢给伙伴们洒水。"
 
 msgid "PLANT_TINY_GARDENER_HINT"
 msgstr "普通团子与绯红团子，也许会分享一个均衡的窗边秘密。"
@@ -385,13 +388,13 @@ msgid "JAR_DEFAULT_GLASS_NAME"
 msgstr "透明玻璃罐"
 
 msgid "JAR_DEFAULT_GLASS_DESCRIPTION"
-msgstr "宽敞通透、生态修正中性的家。"
+msgstr "通透的玻璃罐，更容易迎来野生伙伴。"
 
 msgid "JAR_MOSS_GLASS_NAME"
 msgstr "苔色玻璃罐"
 
 msgid "JAR_MOSS_GLASS_DESCRIPTION"
-msgstr "容量更大的苔色罐子，能让湿润多停留一会儿。"
+msgstr "宽敞的苔色育儿室，有利于保湿和繁育。"
 
 msgid "ENV_FOREST_NAME"
 msgstr "森林"
@@ -406,7 +409,7 @@ msgid "ENV_INDOOR_WINDOW_NAME"
 msgstr "窗边角落"
 
 msgid "ENV_INDOOR_WINDOW_DESCRIPTION"
-msgstr "被温暖室内光包裹的安稳窗台。"
+msgstr "温暖的窗台有利于繁育，水分蒸发得也更快。"
 
 msgid "ENV_INDOOR_WINDOW_WEATHER"
 msgstr "避风"
@@ -415,7 +418,376 @@ msgid "ENV_RAINFOREST_NAME"
 msgstr "雨林"
 
 msgid "ENV_RAINFOREST_DESCRIPTION"
-msgstr "水汽久久停留的湿润绿色树冠。"
+msgstr "水分蒸发得慢。试试让水量达到充足或浸没，寻找稀有品种。"
 
 msgid "ENV_RAINFOREST_WEATHER"
 msgstr "潮湿"
+
+msgid "CLUE_PIN"
+msgstr "标记线索"
+
+msgid "CLUE_DROP"
+msgstr "取消标记"
+
+msgid "BLOB_FAVORITED"
+msgstr "已收藏"
+
+msgid "MOD_EVAPORATION"
+msgstr "蒸发速度 %+d%%"
+
+msgid "MOD_SPAWN"
+msgstr "自然出现几率 %+d%%"
+
+msgid "MOD_REPRODUCTION"
+msgstr "繁育成功率 %+d%%"
+
+msgid "MOD_MUTATION"
+msgstr "变异几率 %+d%%"
+
+msgid "J_BOOK"
+msgstr "花园手记"
+
+msgid "J_BUTTON"
+msgstr "手记"
+
+msgid "J_WELCOME"
+msgstr "欢迎回来"
+
+msgid "J_KICKER"
+msgstr "花园 %d   /   %s"
+
+msgid "J_NOTES"
+msgstr "记录"
+
+msgid "J_GARDENS"
+msgstr "花园"
+
+msgid "J_SANCTUARY"
+msgstr "安养园"
+
+msgid "J_PHOTOS"
+msgstr "相册"
+
+msgid "J_NEWS"
+msgstr "上次查看之后"
+
+msgid "J_ARRIVED"
+msgstr "新伙伴 %d"
+
+msgid "J_GREW"
+msgstr "已长大 %d"
+
+msgid "J_AGED"
+msgstr "新长者 %d"
+
+msgid "J_FOUND"
+msgstr "发现了%s"
+
+msgid "J_READ"
+msgstr "标为已读"
+
+msgid "J_FIND"
+msgstr "花园小实验"
+
+msgid "J_START"
+msgstr "浇一次水让土壤湿润。把两只成年伙伴放在一起，留意爱心。离开后，罐子里的伙伴也会继续成长。"
+
+msgid "J_CLUES"
+msgstr "到图鉴寻找线索"
+
+msgid "J_PROGRESS"
+msgstr "已发现 %d / %d 个品种"
+
+msgid "J_TRAITS"
+msgstr "已发现的稀有印记   %d / %d"
+
+msgid "J_REWARDS"
+msgstr "查看花园奖励"
+
+msgid "J_RESIDENTS"
+msgstr "罐中伙伴"
+
+msgid "J_CURRENT"
+msgstr "花园 %d  ·  %s"
+
+msgid "J_SEPARATE"
+msgstr "每个花园独立成长，金币、已购商品和图鉴互通。"
+
+msgid "J_OTHER"
+msgstr "花园 %d  ·  %s  ·  %d 位伙伴"
+
+msgid "J_OTHER_NEWS"
+msgstr "另一个花园有了新变化。"
+
+msgid "J_VISIT"
+msgstr "前往花园 %d"
+
+msgid "J_OPEN"
+msgstr "开辟第二座花园"
+
+msgid "J_LOCK"
+msgstr "发现更多品种，开启第二座花园   %d / %d"
+
+msgid "J_TRIMS"
+msgstr "罐子装饰   %d / %d 个品种"
+
+msgid "TRIM_PLAIN"
+msgstr "素净玻璃"
+
+msgid "TRIM_DAISIES"
+msgstr "雏菊花环"
+
+msgid "TRIM_LANTERNS"
+msgstr "蜜糖灯笼"
+
+msgid "TRIM_STARS"
+msgstr "星光花环"
+
+msgid "TRIM_ACTIVE"
+msgstr "%s  ·  使用中"
+
+msgid "TRIM_LOCK"
+msgstr "%s  ·  发现 %d 个品种"
+
+msgid "J_AMBIENCE"
+msgstr "花园声音"
+
+msgid "J_MUTE"
+msgstr "关闭声音"
+
+msgid "J_UNMUTE"
+msgstr "开启声音"
+
+msgid "J_SANCTUARY_COUNT"
+msgstr "在这里安享晚年的伙伴   %d"
+
+msgid "J_REST"
+msgstr "将长者移入安养园，可以腾出罐中的空间。长者会一直住在这里，你随时都能来探望。"
+
+msgid "J_RETIRED"
+msgstr "安养园居民"
+
+msgid "J_RETIRE_INFO"
+msgstr "移入后不能搬回，但仍保留在家谱中，可以随时探望。不会获得金币。"
+
+msgid "J_RETIRE"
+msgstr "移入安养园"
+
+msgid "J_CONFIRM"
+msgstr "确认永久移入"
+
+msgid "J_ANCESTOR"
+msgstr "曾经的伙伴"
+
+msgid "J_BACK"
+msgstr "返回"
+
+msgid "J_OLDER"
+msgstr "更早"
+
+msgid "J_NEWER"
+msgstr "更新"
+
+msgid "J_NAME"
+msgstr "给我取个名字"
+
+msgid "J_SAVE_NAME"
+msgstr "保存名字"
+
+msgid "J_FAVORITE"
+msgstr "收藏并防止误售"
+
+msgid "J_UNFAVORITE"
+msgstr "取消收藏"
+
+msgid "J_RARE"
+msgstr "稀有印记  ·  %s"
+
+msgid "TRAIT_STAR"
+msgstr "桃色星星"
+
+msgid "TRAIT_DEWDROP"
+msgstr "水晶露珠"
+
+msgid "TRAIT_GOLD_DUST"
+msgstr "金色雀斑"
+
+msgid "J_FAMILY"
+msgstr "家谱"
+
+msgid "J_PARENTS"
+msgstr "双亲"
+
+msgid "J_CHILDREN"
+msgstr "孩子"
+
+msgid "J_BIRTH"
+msgstr "%s · %s · %s · 水位 %d%%"
+
+msgid "BIRTH_INITIAL"
+msgstr "初始伙伴"
+
+msgid "BIRTH_PURCHASE"
+msgstr "购买加入"
+
+msgid "BIRTH_REPRODUCTION"
+msgstr "繁育出生"
+
+msgid "BIRTH_ENVIRONMENTAL"
+msgstr "自然出现"
+
+msgid "BIRTH_RECOVERY"
+msgstr "花园小帮手"
+
+msgid "J_STATUS"
+msgstr "年龄 %s  ·  湿润度 %d%%"
+
+msgid "J_GROW_TIME"
+msgstr "还有 %s 成年"
+
+msgid "J_ELDER"
+msgstr "这位长者已结束繁育。"
+
+msgid "J_RESTING"
+msgstr "这位伙伴已完成繁育。"
+
+msgid "J_LIMIT"
+msgstr "还可繁育   %d 次"
+
+msgid "J_PAIRING"
+msgstr "与 %s 配对  ·  下次机会还有 %s"
+
+msgid "J_HOURS"
+msgstr "%d 小时 %d 分钟"
+
+msgid "J_MINUTES"
+msgstr "%d 分钟"
+
+msgid "J_SECONDS"
+msgstr "%d 秒"
+
+msgid "CLUE_TITLE"
+msgstr "已标记线索"
+
+msgid "CLUE_PLACE"
+msgstr "在摊位的装扮中切换至%s"
+
+msgid "CLUE_FULL"
+msgstr "请为新伙伴腾出空间"
+
+msgid "CLUE_PARENTS"
+msgstr "让成年伙伴配对    %s"
+
+msgid "CLUE_PAIR"
+msgstr "把两只成年伙伴靠在一起，等爱心出现"
+
+msgid "CLUE_WAIT"
+msgstr "静待伙伴适应新环境"
+
+msgid "CLUE_LIGHT_DAY"
+msgstr "让阳光照进罐子"
+
+msgid "CLUE_LIGHT_NIGHT"
+msgstr "让月光照一会儿"
+
+msgid "CLUE_LIGHT_BALANCED"
+msgstr "让日光与月光均衡照耀"
+
+msgid "CLUE_WATER"
+msgstr "罐内%s  ·  目标为%s"
+
+msgid "CLUE_PAIR_WATER"
+msgstr "双亲%s  ·  目标为%s"
+
+msgid "CLUE_MATCH"
+msgstr "现在的环境适合迎接新伙伴"
+
+msgid "CLUE_MATCH_PAIR"
+msgstr "这对伙伴也许会带来惊喜"
+
+msgid "PHOTO_MODE"
+msgstr "打开相机"
+
+msgid "PHOTO_LOCAL"
+msgstr "照片仅保存在本设备的花园相册内。"
+
+msgid "PHOTO_DONE"
+msgstr "完成"
+
+msgid "PHOTO_TAKE"
+msgstr "拍照"
+
+msgid "PHOTO_SAVED"
+msgstr "已存入手记相册"
+
+msgid "PHOTO_ERROR"
+msgstr "无法查看或保存这张照片"
+
+msgid "PHOTO_NUMBER"
+msgstr "照片 %d / %d"
+
+msgid "GUIDE_TAP"
+msgstr "轻触查看  ·  拖动来移动"
+
+msgid "GUIDE_GROWN"
+msgstr "让两只成年伙伴靠在一起"
+
+msgid "GUIDE_NEWS"
+msgstr "花园新鲜事  ·  点按查看"
+
+msgid "GUIDE_PAIR"
+msgstr "配对成功  ·  下次机会还有 %s"
+
+msgid "GUIDE_NEW"
+msgstr "新发现  ·  点按查看"
+
+msgid "GUIDE_OTHER"
+msgstr "花园 %d 有新消息"
+
+msgid "GUIDE_PAGE"
+msgstr "花园 %d  ·  %s"
+
+msgid "GUIDE_PINNED"
+msgstr "在手记中追踪线索"
+
+msgid "J_AWAY"
+msgstr "离开了 %s"
+
+msgid "J_NEW_FRIEND"
+msgstr "新伙伴来啦"
+
+msgid "J_SHOW"
+msgstr "在罐子里看看"
+
+msgid "J_FULL"
+msgstr "可以让年长的伙伴搬到安养园，或在摊位出售伙伴。收藏的伙伴不会被卖掉。"
+
+msgid "J_OPEN_READY"
+msgstr "第二座花园可以开启了。"
+
+msgid "J_NEXT"
+msgstr "下一个奖励   %s   ·   %d / %d 个品种"
+
+msgid "J_SECOND"
+msgstr "第二座花园"
+
+msgid "J_COMPLETE"
+msgstr "所有品种都和你见过面啦！"
+
+msgid "CLUE_CARE"
+msgstr "光照取决于这里最近 %d 小时的日夜变化。少量浇水能提高湿度，等待可让水分蒸发。配对时，靠近罐子中央的伙伴更容易被浇到。"
+
+msgid "J_NEW_TRIM"
+msgstr "试试新装饰  ·  %s"
+
+msgid "J_FIRST"
+msgstr "第一位新伙伴还有 %s 到来。"
+
+msgid "J_NEXT_VISITOR"
+msgstr "下次迎来野生伙伴的机会在 %s 后。"
+
+msgid "GUIDE_FIRST_WATER"
+msgstr "浇点水吧  ·  新伙伴还有 %s 到来"
+
+msgid "GUIDE_FIRST_MEET"
+msgstr "轻触伙伴  ·  新伙伴还有 %s 到来"

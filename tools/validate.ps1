@@ -55,12 +55,20 @@ function Invoke-GodotStep {
     )
 
     Write-Host "==> $Label"
-    & $script:Godot @Arguments
+    # A Windows GUI build returns immediately without a pipeline. Wait for its
+    # exit code just as we do for the console build, using an isolated log.
+    $log = Join-Path ([IO.Path]::GetTempPath()) "jar-garden-$([guid]::NewGuid()).log"
+    & $script:Godot --log-file $log @Arguments | Out-Host
     $exitCode = $LASTEXITCODE
     if ($exitCode -ne 0) {
         Write-Host "FAIL: $Label (exit $exitCode)" -ForegroundColor Red
         exit $exitCode
     }
+    if (Select-String -LiteralPath $log -Pattern '^(SCRIPT |SHADER )?ERROR:' -Quiet) {
+        Write-Host "FAIL: $Label (Godot logged errors in $log)" -ForegroundColor Red
+        exit 1
+    }
+    [System.IO.File]::Delete($log)
     Write-Host "PASS: $Label" -ForegroundColor Green
 }
 

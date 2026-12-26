@@ -10,6 +10,7 @@ const COMPACT_LIST_CARD_HEIGHT: float = 202.0
 @onready var collection_layout: VBoxContainer = %CollectionLayout
 @onready var collection_preview: CenterContainer = %CollectionPreview
 @onready var collection_title: Label = %CollectionTitle
+@onready var clue_button: Button = %ClueButton
 @onready var collection_subtitle: Label = %CollectionSubtitle
 @onready var list_layout: VBoxContainer = %ListLayout
 @onready var list_preview: CenterContainer = %ListPreview
@@ -32,6 +33,7 @@ var _is_compact: bool = false
 func _ready() -> void:
 	wide_action_button.pressed.connect(_invoke_action)
 	compact_action_button.pressed.connect(_invoke_action)
+	clue_button.pressed.connect(_invoke_action)
 	resized.connect(_apply_responsive_layout)
 	if _is_configured:
 		_apply_configuration()
@@ -67,8 +69,13 @@ func is_compact_layout() -> bool:
 func _apply_configuration() -> void:
 	collection_layout.visible = _collection_mode
 	list_layout.visible = not _collection_mode
+	clue_button.visible = _collection_mode and not _action_text.is_empty()
+	clue_button.text = _action_text
+	clue_button.disabled = _action_disabled
 	collection_title.text = _title
 	collection_subtitle.text = _subtitle
+	# Nicknames can coincide with a translation key. Copy is already localized.
+	list_title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	list_title.text = _title
 	list_subtitle.text = _subtitle
 	wide_action_button.text = _action_text

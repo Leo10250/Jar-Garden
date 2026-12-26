@@ -2,7 +2,7 @@ class_name GameState
 extends RefCounted
 
 
-const SCHEMA_VERSION: int = 4
+const SCHEMA_VERSION: int = 5
 const DEFAULT_JAR_ID: StringName = &"default_glass"
 const DEFAULT_ENVIRONMENT_ID: StringName = &"forest"
 const MINIMUM_RECOVERY_PLANTS: int = 2
@@ -38,6 +38,23 @@ var active_environment_id: StringName = DEFAULT_ENVIRONMENT_ID
 var owned_environment_ids: Array[StringName] = [DEFAULT_ENVIRONMENT_ID]
 var next_spawn_unix_seconds: int = 0
 var reproduction_pair_progress: Dictionary = {}
+var first_arrival_pending: bool = false
+var water_memory := WaterMemory.new()
+var decoration: int = 0
+var pinned_variant_id: StringName = &""
+var sanctuary: Array[PlantState] = []
+var ancestors: Array[PlantState] = []
+var arrival_ids: Array[String] = []
+var discovery_ids: Array[StringName] = []
+var grew_up: int = 0
+var grew_old: int = 0
+
+## One active slot owns the save. The other has its own clock, ecology and
+## journal. Both contribute to a single collection and share all purchases.
+var garden_number: int = 1
+var other_garden: GameState
+var sound_enabled: bool = true
+var discovered_trait_ids: Array[StringName] = []
 ## Jar-wide history for the currently selected environment. Plants retain
 ## their own lifetime counters when this segment resets.
 var cultivation_environment_id: StringName = DEFAULT_ENVIRONMENT_ID
@@ -53,16 +70,18 @@ static func create_new(
 	now_unix_seconds: int,
 	tuning: MvpTuning = null,
 	timezone_bias_minutes: int = USE_SYSTEM_TIMEZONE_BIAS,
+	slot: int = 1,
 ) -> GameState:
 	var effective_tuning := tuning if tuning != null else MvpTuning.new()
 	var state := GameState.new()
+	state.garden_number = slot
 	state.last_simulated_unix_seconds = now_unix_seconds
 	state.simulation_timezone_bias_minutes = _resolve_timezone_bias_minutes(timezone_bias_minutes)
 	state.cultivation_environment_id = DEFAULT_ENVIRONMENT_ID
 	state.cultivation_segment_started_at_unix_seconds = now_unix_seconds
 	state.coins = effective_tuning.initial_coins
 	var rng := RandomNumberGenerator.new()
-	rng.seed = maxi(now_unix_seconds, 1) * 1103515245 + 12345
+	rng.seed = maxi(now_unix_seconds, 1) * 1103515245 + 12345 + slot - 1
 	state.rng_state = rng.state
 	for center in INITIAL_PLANT_CENTERS:
 		state.spawn_plant_with_context(
@@ -73,7 +92,14 @@ static func create_new(
 			PlantState.SOURCE_INITIAL,
 		)
 	state.discover_variant(PlantState.BASE_VARIANT_ID)
-	state.schedule_next_spawn(now_unix_seconds, effective_tuning)
+	state.first_arrival_pending = effective_tuning.first_arrival_min_seconds > 0
+	if state.first_arrival_pending:
+		state.next_spawn_unix_seconds = now_unix_seconds + state.roll_int_range(
+			effective_tuning.first_arrival_min_seconds,
+			maxi(effective_tuning.first_arrival_min_seconds, effective_tuning.first_arrival_max_seconds),
+		)
+	else:
+		state.schedule_next_spawn(now_unix_seconds, effective_tuning)
 	return state
 
 
@@ -138,21 +164,139 @@ func spawn_plant_with_context(
 		maxi(tuning.reproduction_limit_max, tuning.reproduction_limit_min),
 	)
 	plants.append(plant)
-	discover_variant(variant_id)
+	var discovered := discover_variant(variant_id)
+	if source != PlantState.SOURCE_INITIAL:
+		plant.water_memory.begin()
+	if source in [PlantState.SOURCE_ENVIRONMENTAL, PlantState.SOURCE_REPRODUCTION]:
+		arrival_ids.append(plant.instance_id)
+		if discovered:
+			discovery_ids.append(variant_id)
+		if tuning.rare_trait_chance > 0.0 and roll_float() < tuning.rare_trait_chance:
+			plant.trait_id = PlantState.TRAITS[roll_int_range(0, PlantState.TRAITS.size() - 1)]
+			if plant.trait_id not in discovered_trait_ids:
+				discovered_trait_ids.append(plant.trait_id)
 	return plant
 
 
 func remove_plant(instance_id: String, tuning: MvpTuning = null) -> bool:
 	if not can_remove_plant(instance_id):
 		return false
-	for index in plants.size():
-		if plants[index].instance_id != instance_id:
-			continue
-		plants.remove_at(index)
-		_remove_pair_progress_for(instance_id)
-		ensure_minimum_recovery(tuning)
-		return true
-	return false
+	var plant := find_plant(instance_id)
+	if plant.reproduction_count > 0:
+		ancestors.append(plant)
+	_leave_jar(plant, tuning)
+	_prune_ancestors()
+	return true
+
+
+func retire_plant(instance_id: String, tuning: MvpTuning) -> bool:
+	var plant := find_plant(instance_id)
+	if plant == null or is_ecology_anchor(plant):
+		return false
+	if plant.get_lifecycle_stage(tuning) != PlantState.LifecycleStage.OLD:
+		return false
+	sanctuary.append(plant)
+	_leave_jar(plant, tuning)
+	return true
+
+
+func _leave_jar(plant: PlantState, tuning: MvpTuning) -> void:
+	plants.erase(plant)
+	arrival_ids.erase(plant.instance_id)
+	_remove_pair_progress_for(plant.instance_id)
+	ensure_minimum_recovery(tuning)
+
+
+func find_relative(instance_id: String) -> PlantState:
+	for group in [plants, sanctuary, ancestors]:
+		for plant in group:
+			if plant.instance_id == instance_id:
+				return plant
+	return null
+
+
+## Sold parents stay in family trees only while someone still links to them.
+func _prune_ancestors() -> void:
+	var relatives: Dictionary = {}
+	for plant in ancestors:
+		relatives[plant.instance_id] = plant
+	var pending: Array[PlantState] = plants + sanctuary
+	var keep: Dictionary = {}
+	while not pending.is_empty():
+		var child: PlantState = pending.pop_back()
+		for parent_id in child.parent_instance_ids:
+			if relatives.has(parent_id) and not keep.has(parent_id):
+				keep[parent_id] = true
+				pending.append(relatives[parent_id])
+	for index in range(ancestors.size() - 1, -1, -1):
+		if not keep.has(ancestors[index].instance_id):
+			ancestors.remove_at(index)
+
+
+func has_news() -> bool:
+	return grew_up + grew_old > 0 or not arrival_ids.is_empty() or not discovery_ids.is_empty()
+
+
+func acknowledge_news() -> void:
+	grew_up = 0
+	grew_old = 0
+	arrival_ids.clear()
+	discovery_ids.clear()
+
+
+func unlock_garden(tuning: MvpTuning) -> bool:
+	if other_garden != null or discovered_variant_ids.size() < tuning.second_garden_discoveries:
+		return false
+	other_garden = create_new(last_simulated_unix_seconds, tuning, simulation_timezone_bias_minutes, 2)
+	_share_collection(other_garden)
+	return true
+
+
+func _share_collection(target: GameState) -> void:
+	target.discovered_variant_ids = discovered_variant_ids
+	target.discovered_trait_ids = discovered_trait_ids
+	target.owned_jar_ids = owned_jar_ids
+	target.owned_environment_ids = owned_environment_ids
+	target.coins = coins
+	target.sound_enabled = sound_enabled
+
+
+## A long offline advance may simulate the later discovery first. Resolve only
+## newly added entries by actual birth time, with garden one winning exact ties.
+func order_new_discoveries(known_varieties: int, known_traits: int) -> void:
+	if other_garden == null or (known_varieties == discovered_variant_ids.size()
+			and known_traits == discovered_trait_ids.size()):
+		return
+	var varieties := discovered_variant_ids.slice(known_varieties)
+	var traits := discovered_trait_ids.slice(known_traits)
+	discovered_variant_ids.resize(known_varieties)
+	discovered_trait_ids.resize(known_traits)
+	for id in varieties:
+		discovery_ids.erase(id)
+		other_garden.discovery_ids.erase(id)
+	var births := plants + other_garden.plants
+	births.sort_custom(func(a: PlantState, b: PlantState) -> bool:
+		if a.born_at_unix_seconds == b.born_at_unix_seconds:
+			return a.instance_id.naturalnocasecmp_to(b.instance_id) < 0
+		return a.born_at_unix_seconds < b.born_at_unix_seconds
+	)
+	for plant in births:
+		if plant.variant_id in varieties and discover_variant(plant.variant_id):
+			var garden := self if plant in plants else other_garden
+			garden.discovery_ids.append(plant.variant_id)
+		if plant.trait_id in traits and plant.trait_id not in discovered_trait_ids:
+			discovered_trait_ids.append(plant.trait_id)
+
+
+## Move the one owning reference. Slots never point at each other in a cycle.
+func visit_other_garden() -> GameState:
+	if other_garden == null:
+		return self
+	var destination := other_garden
+	other_garden = null
+	_share_collection(destination)
+	destination.other_garden = self
+	return destination
 
 
 ## Recovery-born plants are protected only while they form the last viable pair.
@@ -177,7 +321,7 @@ func is_ecology_anchor(plant: PlantState) -> bool:
 func can_sell_plant(plant: PlantState) -> bool:
 	if plant == null or find_plant(plant.instance_id) != plant:
 		return false
-	return not is_ecology_anchor(plant)
+	return not plant.favorite and not is_ecology_anchor(plant)
 
 
 func needs_minimum_recovery() -> bool:
@@ -236,6 +380,7 @@ func reset_cultivation_segment(
 	started_at_unix_seconds: int,
 ) -> void:
 	var safe_environment := environment_id if not String(environment_id).is_empty() else DEFAULT_ENVIRONMENT_ID
+	water_memory.begin()
 	cultivation_environment_id = safe_environment
 	cultivation_segment_started_at_unix_seconds = maxi(started_at_unix_seconds, 0)
 	cultivation_sunlight_seconds = 0.0
@@ -277,25 +422,43 @@ func schedule_next_spawn(from_unix_seconds: int, tuning: MvpTuning) -> void:
 
 
 func to_dict() -> Dictionary:
-	var serialized_plants: Array[Dictionary] = []
-	for plant in plants:
-		serialized_plants.append(plant.to_dict())
-
-	return {
+	var data := _garden_data()
+	data.merge({
 		"schema_version": SCHEMA_VERSION,
+		"coins": coins,
+		"sound_enabled": sound_enabled,
+		"discovered_variant_ids": _string_names_to_strings(discovered_variant_ids),
+		"discovered_trait_ids": _string_names_to_strings(discovered_trait_ids),
+		"owned_jar_ids": _string_names_to_strings(owned_jar_ids),
+		"owned_environment_ids": _string_names_to_strings(owned_environment_ids),
+	})
+	if other_garden != null:
+		data["other_garden"] = other_garden._garden_data()
+	return data
+
+
+func _garden_data() -> Dictionary:
+	return {
+		"garden_number": garden_number,
+		"first_arrival_pending": first_arrival_pending,
+		"water_memory": water_memory.to_dict(),
+		"decoration": decoration,
+		"pinned_variant_id": String(pinned_variant_id),
+		"sanctuary": _serialize_plants(sanctuary),
+		"ancestors": _serialize_plants(ancestors),
+		"arrival_ids": arrival_ids.duplicate(),
+		"discovery_ids": _string_names_to_strings(discovery_ids),
+		"grew_up": grew_up,
+		"grew_old": grew_old,
 		"last_simulated_unix_seconds": last_simulated_unix_seconds,
 		"simulation_timezone_bias_minutes": simulation_timezone_bias_minutes,
 		"next_plant_sequence": next_plant_sequence,
 		# JSON numbers cannot exactly preserve Godot's signed 64-bit RNG state.
 		"rng_state": str(rng_state),
-		"plants": serialized_plants,
+		"plants": _serialize_plants(plants),
 		"water_level": water_level,
-		"coins": coins,
-		"discovered_variant_ids": _string_names_to_strings(discovered_variant_ids),
 		"active_jar_id": String(active_jar_id),
-		"owned_jar_ids": _string_names_to_strings(owned_jar_ids),
 		"active_environment_id": String(active_environment_id),
-		"owned_environment_ids": _string_names_to_strings(owned_environment_ids),
 		"next_spawn_unix_seconds": next_spawn_unix_seconds,
 		"reproduction_pair_progress": reproduction_pair_progress.duplicate(true),
 		"cultivation_environment_id": String(cultivation_environment_id),
@@ -306,6 +469,13 @@ func to_dict() -> Dictionary:
 		"cultivation_water_level_seconds": cultivation_water_level_seconds,
 		"cultivation_extreme_water_seconds": cultivation_extreme_water_seconds,
 	}
+
+
+static func _serialize_plants(group: Array[PlantState]) -> Array[Dictionary]:
+	var serialized: Array[Dictionary] = []
+	for plant in group:
+		serialized.append(plant.to_dict())
+	return serialized
 
 
 static func from_dict(
@@ -324,6 +494,34 @@ static func from_dict(
 	if migrated_data.is_empty():
 		return null
 
+	var state := _read_garden(migrated_data, fallback_now_unix_seconds, effective_tuning, resolved_timezone_bias)
+	if state == null:
+		return null
+	if migrated_data.has("other_garden"):
+		var second: Variant = migrated_data.other_garden
+		if (not second is Dictionary or second.has("other_garden")
+				or not second.has_all(["plants", "garden_number", "last_simulated_unix_seconds", "rng_state"])):
+			return null
+		var other := _read_garden(second, fallback_now_unix_seconds, effective_tuning, resolved_timezone_bias)
+		if other == null or other.garden_number == state.garden_number:
+			return null
+		if not state.owns_jar(other.active_jar_id) or not state.owns_environment(other.active_environment_id):
+			return null
+		for variant_id in other.discovered_variant_ids:
+			state.discover_variant(variant_id)
+		state.other_garden = other
+		state._share_collection(other)
+	elif state.garden_number != 1:
+		return null
+	return state
+
+
+static func _read_garden(
+	migrated_data: Dictionary,
+	fallback_now_unix_seconds: int,
+	effective_tuning: MvpTuning,
+	resolved_timezone_bias: int,
+) -> GameState:
 	var raw_plants: Variant = migrated_data.get("plants", [])
 	if typeof(raw_plants) != TYPE_ARRAY:
 		return null
@@ -331,6 +529,8 @@ static func from_dict(
 		"last_simulated_unix_seconds",
 		fallback_now_unix_seconds,
 	)
+	if not _is_integer(raw_last_simulated):
+		return null
 	var raw_next_sequence: Variant = migrated_data.get("next_plant_sequence", 1)
 	var raw_rng_state: Variant = migrated_data.get("rng_state", "1")
 	var raw_timezone_bias: Variant = migrated_data.get(
@@ -351,8 +551,7 @@ static func from_dict(
 		raw_last_simulated,
 	)
 	if (
-		not _is_integer(raw_last_simulated)
-		or not _is_integer(raw_next_sequence)
+		not _is_integer(raw_next_sequence)
 		or not _is_serialized_int64(raw_rng_state)
 		or not _is_valid_timezone_bias(raw_timezone_bias)
 		or not _is_integer(raw_next_spawn)
@@ -410,6 +609,22 @@ static func from_dict(
 		seen_ids[plant.instance_id] = true
 		state.plants.append(plant)
 
+	for group_name in ["sanctuary", "ancestors"]:
+		var group_data: Variant = migrated_data.get(group_name, [])
+		if not group_data is Array:
+			return null
+		var group: Array[PlantState] = state.get(group_name)
+		for row in group_data:
+			if not row is Dictionary:
+				return null
+			var member := PlantState.from_dict(row, default_reproduction_limit)
+			if member == null or seen_ids.has(member.instance_id):
+				return null
+			seen_ids[member.instance_id] = true
+			group.append(member)
+
+	if not state._read_journal(migrated_data):
+		return null
 	var raw_discoveries: Variant = migrated_data.get("discovered_variant_ids", [])
 	var raw_owned_jars: Variant = migrated_data.get("owned_jar_ids", [])
 	var raw_owned_environments: Variant = migrated_data.get("owned_environment_ids", [])
@@ -450,6 +665,36 @@ static func from_dict(
 	return state
 
 
+func _read_journal(data: Dictionary) -> bool:
+	for key in ["decoration", "grew_up", "grew_old", "garden_number"]:
+		var value: Variant = data.get(key, get(key))
+		if not _is_integer(value) or float(value) < 0.0:
+			return false
+		set(key, int(value))
+	if garden_number not in [1, 2] or decoration > 3:
+		return false
+	if (
+		not data.get("first_arrival_pending", false) is bool
+		or not data.get("sound_enabled", true) is bool
+		or not data.get("pinned_variant_id", "") is String
+		or not water_memory.restore(data.get("water_memory", {}))
+	):
+		return false
+	first_arrival_pending = data.get("first_arrival_pending", false)
+	sound_enabled = data.get("sound_enabled", true)
+	pinned_variant_id = StringName(data.get("pinned_variant_id", ""))
+	for key in ["arrival_ids", "discovery_ids", "discovered_trait_ids"]:
+		if not _is_string_array(data.get(key, [])):
+			return false
+	arrival_ids.assign(data.get("arrival_ids", []))
+	discovery_ids.assign(_parse_string_name_array(data.get("discovery_ids", [])))
+	discovered_trait_ids.assign(_parse_string_name_array(data.get("discovered_trait_ids", [])))
+	for trait_id in discovered_trait_ids:
+		if trait_id not in PlantState.TRAITS:
+			return false
+	return true
+
+
 static func make_pair_key(first_id: String, second_id: String) -> String:
 	return "%s|%s" % [first_id, second_id] if first_id < second_id else "%s|%s" % [second_id, first_id]
 
@@ -459,9 +704,19 @@ static func _migrate_to_current_schema(
 	tuning: MvpTuning,
 	fallback_timezone_bias_minutes: int,
 ) -> Dictionary:
+	if (not _is_integer(data.get("schema_version", 0))
+			or not _is_integer(data.get("last_simulated_unix_seconds", 0))):
+		return {}
 	var schema_version := int(data.get("schema_version", 0))
 	if schema_version == SCHEMA_VERSION:
 		return data.duplicate(true)
+	# Preserve v4 birth context and exact cultivation totals. New journal
+	# fields use conservative defaults and never replay the opening arrival.
+	if schema_version == 4:
+		var upgraded := data.duplicate(true)
+		upgraded["schema_version"] = SCHEMA_VERSION
+		upgraded["first_arrival_pending"] = false
+		return upgraded
 	if schema_version != 1 and schema_version != 2 and schema_version != 3:
 		return {}
 
@@ -625,14 +880,8 @@ func _make_rng() -> RandomNumberGenerator:
 
 
 func _allocate_instance_id() -> String:
-	var existing_ids: Dictionary = {}
-	for plant in plants:
-		existing_ids[plant.instance_id] = true
-
-	var candidate := "plant_%06d" % next_plant_sequence
-	while existing_ids.has(candidate):
-		next_plant_sequence += 1
-		candidate = "plant_%06d" % next_plant_sequence
+	_advance_sequence_past_existing_ids()
+	var candidate := _next_instance_id()
 	next_plant_sequence += 1
 	return candidate
 
@@ -675,11 +924,12 @@ static func _get_initial_submersion(
 	)
 
 
+func _next_instance_id() -> String:
+	return ("plant_%06d" if garden_number == 1 else "second_%06d") % next_plant_sequence
+
+
 func _advance_sequence_past_existing_ids() -> void:
-	var existing_ids: Dictionary = {}
-	for plant in plants:
-		existing_ids[plant.instance_id] = true
-	while existing_ids.has("plant_%06d" % next_plant_sequence):
+	while find_relative(_next_instance_id()) != null:
 		next_plant_sequence += 1
 
 

@@ -4,6 +4,7 @@ extends Control
 
 signal close_requested
 signal refresh_applied
+signal clue_requested(variant_id: StringName)
 signal buy_plant_requested(variant_id: StringName)
 signal sell_plant_requested(instance_id: String)
 signal jar_action_requested(jar_id: StringName)
@@ -100,6 +101,11 @@ func open_panel() -> void:
 	if is_node_ready():
 		_queue_responsive_layout()
 		call_deferred("_focus_close_button")
+
+
+func open_collection() -> void:
+	_show_collection()
+	open_panel()
 
 
 func close_panel() -> void:
@@ -277,12 +283,12 @@ func _build_collection_rows() -> void:
 			)
 			_add_card(
 				collection_rows,
-				_make_mystery_preview(),
+				_make_mystery_preview(definition),
 				tr("UI_UNKNOWN_VARIANT"),
 				tr("UI_COLLECTION_UNKNOWN_DETAILS") % poetic_hint,
-				"",
+				tr("CLUE_DROP") if _state.pinned_variant_id == definition.id else tr("CLUE_PIN"),
 				false,
-				Callable(),
+				_emit_clue.bind(definition.id),
 				true,
 			)
 
@@ -333,7 +339,7 @@ func _build_sell_rows() -> void:
 		var can_sell := _state.can_sell_plant(plant)
 
 		var title := String(plant.variant_id)
-		var subtitle := "%s • %s" % [stage_name, plant.instance_id]
+		var subtitle := "%s • %d" % [stage_name, plant.instance_id.get_slice("_", 1).to_int()]
 		var preview: Control
 		var action_text: String = (
 			tr("UI_ECOLOGY_ANCHOR") if is_anchor else tr("UI_SELL_PRICE") % sell_value
@@ -347,6 +353,14 @@ func _build_sell_rows() -> void:
 			action_text = tr("UI_SELL_PRICE") % sell_value
 		if is_anchor:
 			subtitle = "%s • %s" % [stage_name, tr("UI_ECOLOGY_ANCHOR")]
+		if not plant.nickname.is_empty():
+			if definition != null and not is_anchor:
+				subtitle = "%s • %s" % [stage_name, title]
+			title = plant.nickname
+		if preview is PlantView:
+			(preview as PlantView).show_details.call_deferred(plant)
+		if plant.favorite:
+			action_text = tr("BLOB_FAVORITED")
 
 		_add_card(
 			sell_rows,
@@ -380,14 +394,17 @@ func _build_jar_rows() -> void:
 		if not is_owned and _state.coins < definition.price:
 			disabled = true
 			action_text = tr("UI_NEED_COINS") % definition.price
+		if _state.plants.size() > definition.capacity:
+			disabled = true
+			action_text = tr("UI_JAR_FULL")
 		_add_card(
 			jar_rows,
-			_make_swatch_preview(definition.glass_fill_color, tr("UI_PREVIEW_JAR")),
+			JarDetails.preview(definition),
 			_localized_content_name(definition),
 			tr("UI_CAPACITY_DESCRIPTION") % [
 				definition.capacity,
 				_localized_content_description(definition),
-			],
+			] + _modifier_summary(definition),
 			action_text,
 			disabled,
 			_emit_jar_action.bind(definition.id),
@@ -434,7 +451,7 @@ func _build_environment_rows() -> void:
 					definition.local_weather_label,
 				),
 				_localized_content_description(definition),
-			],
+			] + _modifier_summary(definition),
 			action_text,
 			disabled,
 			_emit_environment_action.bind(definition.id),
@@ -501,7 +518,7 @@ func _make_plant_preview(definition: PlantVariantDefinition) -> Control:
 	return preview
 
 
-func _make_mystery_preview() -> Control:
+func _make_mystery_preview(definition: PlantVariantDefinition = null) -> Control:
 	if plant_scene == null:
 		return _make_swatch_preview(Color(0.13, 0.20, 0.17, 1.0), "?")
 	var preview_node := plant_scene.instantiate()
@@ -509,6 +526,8 @@ func _make_mystery_preview() -> Control:
 		preview_node.free()
 		return _make_swatch_preview(Color(0.13, 0.20, 0.17, 1.0), "?")
 	var preview := preview_node as Control
+	if definition != null and preview is PlantView:
+		(preview as PlantView).apply_variant_definition(definition)
 	if preview.has_method(&"set_mystery"):
 		preview.call(&"set_mystery", true)
 	if preview.has_method(&"set_interaction_enabled"):
@@ -703,6 +722,21 @@ func _append_focusable_controls(node: Node, controls: Array[Control]) -> void:
 			):
 				controls.append(control)
 		_append_focusable_controls(child, controls)
+
+
+func _modifier_summary(definition: Resource) -> String:
+	var parts: Array[String] = []
+	for stat in ["evaporation", "spawn", "reproduction", "mutation"]:
+		if stat == "mutation" and definition is JarDefinition:
+			continue
+		var rate := float(definition.get(stat + "_modifier"))
+		if not is_equal_approx(rate, 1.0):
+			parts.append(tr("MOD_" + stat.to_upper()) % roundi((rate - 1.0) * 100.0))
+	return "" if parts.is_empty() else "\n" + " · ".join(parts)
+
+
+func _emit_clue(variant_id: StringName) -> void:
+	clue_requested.emit(variant_id)
 
 
 func _emit_buy_plant(variant_id: StringName) -> void:

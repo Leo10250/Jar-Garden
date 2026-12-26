@@ -34,6 +34,13 @@ var wetness: float = 0.0
 var reproduction_count: int = 0
 var reproduction_limit: int = 3
 
+const NAME_LIMIT: int = 20
+const TRAITS: Array[StringName] = [&"gold_dust", &"dewdrop", &"star"]
+var nickname: String = ""
+var favorite: bool = false
+var trait_id: StringName = &""
+var water_memory := WaterMemory.new()
+
 ## Immutable context recorded when this runtime plant instance is created.
 var birth_source: StringName = SOURCE_INITIAL
 var birth_environment_id: StringName = &"forest"
@@ -81,10 +88,18 @@ func get_lifecycle_stage_name(tuning: MvpTuning) -> String:
 			return "Old"
 
 
+func set_nickname(value: String) -> void:
+	nickname = value.strip_edges().replace("\n", " ").replace("\r", " ").left(NAME_LIMIT)
+
+
 func to_dict() -> Dictionary:
 	return {
 		"instance_id": instance_id,
 		"variant_id": String(variant_id),
+		"nickname": nickname,
+		"favorite": favorite,
+		"trait_id": String(trait_id),
+		"water_memory": water_memory.to_dict(),
 		"born_at_unix_seconds": born_at_unix_seconds,
 		"lifecycle_elapsed_seconds": lifecycle_elapsed_seconds,
 		"wetness": wetness,
@@ -227,6 +242,18 @@ static func from_dict(
 		return null
 
 	var plant := PlantState.new()
+	if (
+		not data.get("nickname", "") is String
+		or not data.get("favorite", false) is bool
+		or not data.get("trait_id", "") is String
+		or not plant.water_memory.restore(data.get("water_memory", {}))
+	):
+		return null
+	plant.set_nickname(data.get("nickname", ""))
+	plant.favorite = data.get("favorite", false)
+	plant.trait_id = StringName(data.get("trait_id", ""))
+	if plant.trait_id != &"" and plant.trait_id not in TRAITS:
+		return null
 	plant.instance_id = String(raw_instance_id)
 	plant.variant_id = StringName(String(raw_variant_id))
 	var raw_born_at: Variant = data.get("born_at_unix_seconds", 0)
@@ -275,6 +302,7 @@ func reset_cultivation_segment(
 	environment_id: StringName,
 	started_at_unix_seconds: int,
 ) -> void:
+	water_memory.begin()
 	cultivation_environment_id = environment_id
 	cultivation_segment_started_at_unix_seconds = maxi(started_at_unix_seconds, 0)
 	cultivation_sunlight_seconds = 0.0

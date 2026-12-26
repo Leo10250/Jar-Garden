@@ -3,6 +3,7 @@ extends Control
 
 
 signal drag_finished(instance_id: String, normalized_center: Vector2)
+signal inspected(instance_id: String)
 signal position_canonicalized(instance_id: String, normalized_center: Vector2)
 
 enum DragSource {
@@ -12,6 +13,8 @@ enum DragSource {
 }
 
 
+const FACE_SHADER := preload("res://scripts/plant_face.gdshader")
+const TAP_SLOP: float = 8.0
 const VIEW_CENTER: Vector2 = Vector2(48.0, 44.0)
 const CONTACT_SQUEEZE_SECONDS: float = 0.06
 const CONTACT_REBOUND_SECONDS: float = 0.07
@@ -32,6 +35,8 @@ var _active_touch_index: int = -1
 var _resting_z_index: int = 0
 var _instance_id: String = ""
 var _normalized_center: Vector2 = Vector2(0.5, 0.5)
+var _placement_pending := false
+var _pending_motion := Vector2.ZERO
 var _is_bound: bool = false
 var _interaction_enabled: bool = true
 var _definition: PlantVariantDefinition
@@ -43,6 +48,18 @@ var _hitbox_points: PackedVector2Array = PackedVector2Array()
 var _active_contacts: Dictionary = {}
 var _drag_blocked_contacts: Dictionary = {}
 var _contact_tween: Tween
+var _face: ShaderMaterial
+var _face_visual: PlantVisualDefinition
+var _night := false
+var _neighbor_direction := 0.0
+var _parent_nearby := false
+var _joy := 0.0
+var _drag_distance := 0.0
+var _lift := 0.0
+var _canonical_bounds := Vector2.ZERO
+var _jar_scale := Vector2.ONE
+
+@onready var accents: PlantAccents = $Accents
 
 @onready var hitbox_area: Area2D = $Hitbox
 @onready var collision_shape: CollisionShape2D = $Hitbox/CollisionShape2D
@@ -80,23 +97,94 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	var motion_period := _get_motion_period_seconds()
-	_motion_elapsed_seconds = fmod(
-		_motion_elapsed_seconds + maxf(delta, 0.0),
-		motion_period,
-	)
+	_motion_elapsed_seconds += maxf(delta, 0.0)
+	_joy = maxf(0.0, _joy - delta)
+	_lift = move_toward(_lift, 1.0 if is_dragging() else 0.0, delta * 9.0)
 	var phase := (_motion_elapsed_seconds / motion_period) * TAU
 	var bob_pixels := _get_idle_bob_pixels()
 	var squash_amount := _get_idle_squash_amount()
 	var breath := sin(phase) * squash_amount
-	idle_motion.position = Vector2(0.0, sin(phase) * bob_pixels)
-	idle_motion.scale = Vector2(1.0 + breath, 1.0 - breath)
+	if not _is_bound or _is_mystery:
+		idle_motion.position = Vector2(0.0, sin(phase) * bob_pixels)
+		idle_motion.scale = Vector2(1.0 + breath, 1.0 - breath)
+		if accents.sparkling:
+			accents.animate(_motion_elapsed_seconds, false, false, false, 0.0)
+		return
+	var time := _motion_elapsed_seconds
+	var sleep_cycle := fposmod(time, 23.0)
+	var sleeping := _night and sleep_cycle < 8.0 and not is_dragging() and _joy <= 0
+	var look := smoothstep(0.45, 0.9, sin(time * 0.87)) * _neighbor_direction
+	if _parent_nearby and _lifecycle_stage == PlantState.LifecycleStage.YOUNG:
+		look = _neighbor_direction * (0.55 + 0.45 * sin(time * 1.2))
+	if sleeping or is_dragging():
+		look = 0.0
+	var blink := 1.0 - smoothstep(0.04, 0.11, absf(fposmod(time, 4.63) - 0.2))
+	var yawn := smoothstep(0.0, 0.55, 0.75 - absf(sleep_cycle - 0.8))
+	var happy := smoothstep(0.0, 0.35, _joy)
+	var eyelids := maxf(blink, maxf(happy, 1.0 if sleeping else yawn))
+	if _face != null:
+		_face.set_shader_parameter(&"close_eyes", eyelids)
+		_face.set_shader_parameter(&"joy", happy)
+		_face.set_shader_parameter(&"yawn", yawn if happy == 0.0 and not is_dragging() else 0.0)
+		_face.set_shader_parameter(&"gaze", look)
+	elif fallback_visual.visible:
+		left_eye.scale.y = 1.0 - 0.85 * eyelids
+		right_eye.scale.y = left_eye.scale.y
+	var bounce := sin(_joy * TAU * 1.6) * happy
+	idle_motion.position = Vector2(look * 9, sin(phase) * bob_pixels - 12 * _lift - 8 * bounce)
+	idle_motion.rotation = 0.085 * look + 0.045 * bounce
+	var squash := breath + _lift * 0.12 + bounce * 0.04
+	idle_motion.scale = Vector2(1.0 + squash, 1.0 - squash)
+	var kind := _definition.id if _definition != null else &""
+	accents.direction = _neighbor_direction
+	accents.position = VIEW_CENTER + idle_motion.position * visual_root.scale
+	accents.animate(
+		time, sleeping, kind == &"glow_pod" and _night,
+		kind == &"tiny_gardener" and not sleeping and absf(look) > 0.85,
+		happy,
+	)
+
+
+func set_garden_pose(night: bool, direction: float, parent_nearby: bool) -> void:
+	_night = night
+	_neighbor_direction = signf(direction)
+	_parent_nearby = parent_nearby
+
+
+func react_to_water() -> void:
+	_joy = 1.2 + 0.12 * sin(_motion_elapsed_seconds)
+
+
+func show_details(plant: PlantState, unseen: bool = false) -> void:
+	accents.favorite = plant.favorite
+	accents.trait_id = plant.trait_id
+	accents.sparkling = unseen
+	accents.queue_redraw()
+
+
+func fit_garden(canonical_bounds: Vector2) -> void:
+	_canonical_bounds = canonical_bounds
+	_fit_jar_scale()
+
+
+func _fit_jar_scale() -> void:
+	if _canonical_bounds.x <= 0 or _canonical_bounds.y <= 0 or get_parent_control() == null:
+		return
+	var actual := get_parent_control().size
+	if actual.x > 0 and actual.y > 0:
+		_jar_scale = actual / _canonical_bounds
+		_apply_visual_state()
 
 
 func bind_plant(instance_id: String, normalized_center: Vector2) -> void:
 	_instance_id = instance_id
+	_motion_elapsed_seconds = float(instance_id.hash() % 2300) * 0.01 + float(instance_id.right(3).to_int()) * 2.67
 	_normalized_center = normalized_center.clamp(Vector2.ZERO, Vector2.ONE)
 	_is_bound = true
+	_placement_pending = true
 	call_deferred("_apply_normalized_center")
 
 
@@ -163,15 +251,28 @@ func _apply_visual_state() -> void:
 	var has_main_texture := visual != null and visual.main_texture != null
 	back_texture_sprite.texture = visual.back_texture if visual != null else null
 	main_texture_sprite.texture = visual.main_texture if visual != null else null
+	if visual != _face_visual:
+		_face_visual = visual
+		_face = null
+		if has_main_texture and visual.mouth_and_eye_radius.z > 0.0:
+			_face = ShaderMaterial.new()
+			_face.shader = FACE_SHADER
+			_face.set_shader_parameter(&"eyes", visual.eye_centers)
+			_face.set_shader_parameter(&"mouth_radius", visual.mouth_and_eye_radius)
+		main_texture_sprite.material = _face
+		texture_wetness.material = _face
 	texture_wetness.texture = visual.main_texture if visual != null else null
 	front_texture_sprite.texture = visual.front_texture if visual != null else null
 	back_texture_sprite.visible = not _is_mystery and back_texture_sprite.texture != null
-	main_texture_sprite.visible = not _is_mystery and has_main_texture
+	# Show just the outline until discovery. Missing art keeps the fallback.
+	if _face != null:
+		_face.set_shader_parameter(&"silhouette", _is_mystery)
+	main_texture_sprite.visible = has_main_texture and (not _is_mystery or _face != null)
 	texture_wetness.visible = not _is_mystery and has_main_texture and _presentation_wetness > 0.0
 	front_texture_sprite.visible = not _is_mystery and front_texture_sprite.texture != null
 	texture_wetness.modulate = Color(0.27, 0.72, 0.92, _presentation_wetness * 0.34)
 
-	fallback_visual.visible = _is_mystery or not has_main_texture
+	fallback_visual.visible = not main_texture_sprite.visible
 	if _is_mystery:
 		body_color = Color(0.16, 0.22, 0.20, 1.0)
 	body.color = body_color
@@ -192,9 +293,14 @@ func _apply_visual_state() -> void:
 	var visual_offset := visual.visual_offset if visual != null else Vector2.ZERO
 	var authored_scale := visual.visual_scale if visual != null else Vector2.ONE
 	var lifecycle_scale := _get_lifecycle_scale()
-	visual_root.position = VIEW_CENTER + visual_offset
-	visual_root.scale = authored_scale * lifecycle_scale
+	visual_root.position = VIEW_CENTER + visual_offset * _jar_scale
+	visual_root.scale = authored_scale * lifecycle_scale * _jar_scale
+	if _is_mystery:
+		mystery_mark.pivot_offset = Vector2(13, 24)
+		mystery_mark.scale = Vector2.ONE / authored_scale
+		mystery_mark.position = -mystery_mark.pivot_offset - visual_offset / authored_scale
 	_apply_hitbox_geometry(visual, visual_offset, lifecycle_scale)
+	accents.radius = get_hitbox_size() * 0.5
 
 
 func _apply_hitbox_geometry(
@@ -217,8 +323,10 @@ func _apply_hitbox_geometry(
 			) * lifecycle_scale
 			next_points = _make_ellipse_polygon(size_pixels)
 
+	for index in next_points.size():
+		next_points[index] *= _jar_scale
 	next_points = Geometry2D.convex_hull(next_points)
-	var next_position := VIEW_CENTER + visual_offset + hitbox_offset * lifecycle_scale
+	var next_position := VIEW_CENTER + (visual_offset + hitbox_offset * lifecycle_scale) * _jar_scale
 	if next_points == _hitbox_points and hitbox_area.position.is_equal_approx(next_position):
 		return
 	_hitbox_points = next_points
@@ -364,8 +472,9 @@ func is_contact_bouncing() -> bool:
 
 
 func get_normalized_center() -> Vector2:
+	# Saves may run in the same frame as a spawn, load or garden switch.
 	var bounds := get_parent_control()
-	if bounds == null:
+	if _placement_pending or bounds == null:
 		return _normalized_center
 	return position_to_normalized_center(position, bounds.size, size)
 
@@ -403,7 +512,10 @@ func _handle_touch(event: InputEventScreenTouch) -> void:
 			_begin_drag(DragSource.TOUCH, event.index)
 			accept_event()
 	elif _drag_source == DragSource.TOUCH and event.index == _active_touch_index:
-		_end_drag()
+		if event.canceled:
+			cancel_active_drag()
+		else:
+			_end_drag()
 		accept_event()
 
 
@@ -437,6 +549,8 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 
 func _begin_drag(source: DragSource, touch_index: int = -1) -> void:
+	_drag_distance = 0
+	_pending_motion = Vector2.ZERO
 	_drag_source = source
 	_active_touch_index = touch_index
 	_resting_z_index = z_index
@@ -454,12 +568,22 @@ func _end_drag() -> void:
 	_clear_drag_blocked_contacts()
 	_normalized_center = get_normalized_center()
 	if _is_bound:
-		drag_finished.emit(_instance_id, _normalized_center)
+		if _drag_distance < TAP_SLOP:
+			inspected.emit(_instance_id)
+		else:
+			drag_finished.emit(_instance_id, _normalized_center)
+			play_contact_bounce(Vector2.UP)
 
 
 func _move_by(delta: Vector2) -> void:
+	_pending_motion += delta
+	if _drag_distance < TAP_SLOP:
+		_drag_distance = _pending_motion.length()
+		if _drag_distance < TAP_SLOP:
+			return
 	var starting_position := position
-	position += delta
+	position += _pending_motion
+	_pending_motion = Vector2.ZERO
 	_clamp_to_parent()
 	var requested_position := position
 	var blockers := _get_overlapping_sibling_plants()
@@ -565,6 +689,7 @@ func _apply_normalized_center() -> void:
 	var bounds := get_parent_control()
 	if bounds == null or bounds.size.x <= 0.0 or bounds.size.y <= 0.0:
 		return
+	_placement_pending = false
 	var requested_center := _normalized_center
 	position = normalized_center_to_position(_normalized_center, bounds.size, size)
 	_normalized_center = position_to_normalized_center(position, bounds.size, size)
@@ -573,6 +698,7 @@ func _apply_normalized_center() -> void:
 
 
 func _on_bounds_resized() -> void:
+	_fit_jar_scale()
 	_apply_normalized_center()
 
 

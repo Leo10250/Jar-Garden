@@ -1,13 +1,19 @@
 # Jar Garden
 
+[![Play in Browser](.github/play.svg)](https://leo10250.github.io/Jar-Garden/)
+
 Jar Garden is a relaxing 2D mobile collection/nurturing game built with Godot 4.7.x and GDScript. Players care for cute blob-like plant creatures in a glass jar, then observe growth, reproduction, environmental spawning, mutation, discovery, and collection over real elapsed time.
 
-## Requirements
+Open the game on a phone or desktop with WebGL 2 enabled. Tap **Water** to start, then drag two grown blobs together and look for a heart. The garden keeps growing while you’re away.
+
+Your garden and photos stay in this browser on this device. Clearing site data or closing a private session can erase them.
+
+## Development requirements
 
 - Godot 4.7.x
-- Mobile renderer
 - GDScript
-- Portrait mobile target (iOS / Android)
+- Mobile renderer for iOS and Android
+- Compatibility renderer and matching Godot export templates for the web demo
 
 ## Open and Run
 
@@ -30,6 +36,26 @@ bash ./tools/validate.sh
 ```
 
 The validator imports/parses the project, runs all repository test suites in deterministic order, then performs a short headless main-scene smoke run. A failure returns a nonzero exit code.
+
+## Browser build and publishing
+
+Run the validator above, then use Bash (Git Bash on Windows) from the repository root:
+
+```bash
+bash tools/export_web.sh
+python -m http.server 8000 --bind 127.0.0.1 --directory build/web
+```
+
+Open [the local game](http://127.0.0.1:8000/). The export script also copies the page artwork, font and notices. The output in `build/web/` is ignored by Git.
+
+[The Pages workflow](.github/workflows/pages.yml) validates pull requests to `main` and pushes to `main`. It builds a release and checks watering and save recovery in desktop and touch layouts. Only a successful push build on `main` publishes its tested files to GitHub Pages.
+
+To repeat the browser checks locally with Chrome and Node.js 20 or newer, run these commands in Bash after exporting. The test starts its own temporary HTTP server.
+
+```bash
+npm install --prefix build/browser --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+NODE_PATH=./build/browser/node_modules node tools/test_web.cjs
+```
 
 ## Documentation Map
 

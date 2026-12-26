@@ -54,7 +54,14 @@ run_step() {
   local label="$1"
   shift
   echo "==> $label"
-  if "$GODOT" "$@"; then
+  local log
+  log="$(mktemp "${TMPDIR:-/tmp}/jar-garden.XXXXXXXX")"
+  if "$GODOT" --log-file "$log" "$@"; then
+    if grep -Eq '^(SCRIPT |SHADER )?ERROR:' "$log"; then
+      echo "FAIL: $label (Godot logged errors in $log)" >&2
+      exit 1
+    fi
+    rm -f -- "$log"
     echo "PASS: $label"
   else
     local status=$?

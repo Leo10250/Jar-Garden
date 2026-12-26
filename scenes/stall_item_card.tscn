@@ -44,7 +44,13 @@ text = "UI_CARD_PLANT_DETAILS"
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
-max_lines_visible = 3
+
+[node name="ClueButton" type="Button" parent="CardMargin/CollectionLayout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_type_variation = &"StallActionButton"
 
 [node name="ListLayout" type="VBoxContainer" parent="CardMargin"]
 unique_name_in_owner = true
@@ -82,7 +88,6 @@ size_flags_horizontal = 3
 theme_type_variation = &"StallCardSubtitle"
 text = "UI_CARD_ITEM_DETAILS"
 autowrap_mode = 2
-max_lines_visible = 3
 
 [node name="WideActionButton" type="Button" parent="CardMargin/ListLayout/MainRow"]
 unique_name_in_owner = true

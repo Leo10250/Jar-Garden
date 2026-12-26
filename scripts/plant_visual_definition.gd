@@ -12,6 +12,11 @@ extends Resource
 @export var visual_offset: Vector2 = Vector2.ZERO
 @export var visual_scale: Vector2 = Vector2.ONE
 
+## Pixel landmarks in the centered 512px illustration. Leave empty on art
+## without a face. Expressions only repaint the eyes and mouth.
+@export var eye_centers: Vector4
+@export var mouth_and_eye_radius: Vector3
+
 @export_group("Hitbox")
 ## Adult hitbox dimensions in the PlantView's logical pixels.
 @export var hitbox_size: Vector2 = Vector2(84.0, 72.0)

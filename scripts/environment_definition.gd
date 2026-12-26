@@ -17,6 +17,7 @@ extends Resource
 @export var mid_texture: Texture2D
 @export var front_texture: Texture2D
 @export var thumbnail_texture: Texture2D
+@export var ambience: AudioStreamOggVorbis
 
 @export_group("Prototype Economy (TBD)")
 @export_range(0, 1000000, 1, "or_greater") var price: int = 0

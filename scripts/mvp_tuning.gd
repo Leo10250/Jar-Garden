@@ -2,8 +2,8 @@ class_name MvpTuning
 extends Resource
 
 
-## Phase 2 prototype balance. These values are deliberately easy to observe
-## during development and are not permanent game-design decisions.
+## Fast defaults for custom fixtures. The main scene uses the playable
+## prototype timings in resources/prototype_mvp_tuning.tres.
 @export_range(1.0, 86400.0, 1.0, "or_greater") var young_duration_seconds: float = 60.0
 @export_range(1.0, 86400.0, 1.0, "or_greater") var adult_duration_seconds: float = 120.0
 @export_range(0.1, 60.0, 0.1, "or_greater") var foreground_tick_seconds: float = 1.0
@@ -42,6 +42,12 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var mutation_moist_to_wet_threshold: float = 0.5
 @export_range(0.0, 1.0, 0.01) var mutation_submerged_average_threshold: float = 0.5
 
+## Restrict light classification to a recent stretch of the current place.
+@export_range(60, 86400, 60) var light_memory_seconds: int = 21600
+## Recent care counts more than early moisture in the same watering cycle.
+@export_range(0.0, 1.0, 0.05) var current_moisture_share: float = 0.65
+@export_range(0.0, 1.0, 0.01) var rare_trait_chance: float = 0.08
+
 @export_group("Reproduction — Prototype")
 @export_range(0.01, 1.0, 0.01) var reproduction_contact_distance: float = 0.17
 @export_range(1.0, 86400.0, 1.0) var reproduction_attempt_seconds: float = 20.0
@@ -55,7 +61,14 @@ extends Resource
 ## This portrait reference is a prototype/TBD and can be rebalanced with layout.
 @export var reproduction_canonical_plant_bounds_size: Vector2 = Vector2(540.0, 780.0)
 
+## Tiny separation at the edge of a resolved drag is still a touch.
+@export_range(0.0, 8.0, 0.25) var contact_tolerance_pixels: float = 2.0
+
 @export_group("Automatic Spawning — Prototype")
+## Zero disables the opening guarantee for custom simulation fixtures.
+@export_range(0, 3600) var first_arrival_min_seconds: int = 0
+@export_range(0, 3600) var first_arrival_max_seconds: int = 0
+@export_range(1, 32) var spawn_placement_samples: int = 12
 @export_range(1.0, 86400.0, 1.0) var spawn_interval_min_seconds: float = 45.0
 @export_range(1.0, 86400.0, 1.0) var spawn_interval_max_seconds: float = 75.0
 @export_range(0.0, 1.0, 0.01) var spawn_base_success_chance: float = 0.65
@@ -64,3 +77,6 @@ extends Resource
 
 @export_group("Economy — Prototype")
 @export_range(0, 100000, 1) var initial_coins: int = 20
+@export_range(1, 1000) var second_garden_discoveries: int = 3
+## Collection milestones for plain glass, daisies, lanterns and stars.
+@export var decoration_unlocks: PackedInt32Array = PackedInt32Array([0, 2, 5, 10])

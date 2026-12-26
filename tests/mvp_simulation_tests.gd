@@ -158,6 +158,8 @@ func _test_birth_context_and_cultivation_segments() -> void:
 
 func _test_cultivation_profile_boundaries() -> void:
 	var tuning := _make_tuning()
+	# Exercise coincident thresholds independent of the live deep-water setting.
+	tuning.mutation_submerged_average_threshold = 0.5
 	var state := _empty_state(100)
 	_set_jar_profile(state, 59.0, 0.0, 0.3)
 	var profile := GardenSimulator.get_jar_cultivation_profile(state, tuning)
