@@ -567,6 +567,8 @@ func _test_event_cap_catch_up_equivalence() -> void:
 
 func _test_full_jar_does_not_bank_spawn_backlog() -> void:
 	var tuning := _make_tuning()
+	# This fixture forces every scheduled opportunity to succeed after the sale.
+	tuning.crowded_free_spaces = 0
 	tuning.spawn_interval_min_seconds = 3.0
 	tuning.spawn_interval_max_seconds = 3.0
 	tuning.spawn_base_success_chance = 1.0

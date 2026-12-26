@@ -189,56 +189,121 @@ layout_mode = 2
 mouse_filter = 1
 theme_override_constants/separation = 12
 
-[node name="StatusBar" type="GridContainer" parent="SafeArea/GameArea"]
+[node name="StatusBar" type="VBoxContainer" parent="SafeArea/GameArea"]
 custom_minimum_size = Vector2(0, 104)
 layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
-columns = 2
+theme_override_constants/separation = 7
 
-[node name="CoinsLabel" type="Button" parent="SafeArea/GameArea/StatusBar"]
+[node name="Strip" type="PanelContainer" parent="SafeArea/GameArea/StatusBar"]
+layout_mode = 2
+theme_type_variation = &"HudBand"
+
+[node name="Summary" type="HBoxContainer" parent="SafeArea/GameArea/StatusBar/Strip"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CoinsLabel" type="Button" parent="SafeArea/GameArea/StatusBar/Strip/Summary"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
-focus_mode = 0
-theme_type_variation = &"HudChip"
+theme_type_variation = &"HudStat"
 icon = ExtResource("9_coin")
-icon_max_width = 27
+icon_max_width = 31
 text = "UI_HUD_COINS"
 
-[node name="WaterLabel" type="Button" parent="SafeArea/GameArea/StatusBar"]
+[node name="LightLabel" type="Button" parent="SafeArea/GameArea/StatusBar/Strip/Summary"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
-focus_mode = 0
-theme_type_variation = &"HudChip"
-icon = ExtResource("10_water")
-icon_max_width = 27
-text = "WATER_DRY"
-
-[node name="LightLabel" type="Button" parent="SafeArea/GameArea/StatusBar"]
-custom_minimum_size = Vector2(0, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-mouse_filter = 2
-focus_mode = 0
-theme_type_variation = &"HudChip"
+theme_type_variation = &"HudStat"
 icon = ExtResource("11_light")
-icon_max_width = 27
+icon_max_width = 31
 text = "LIGHT_DAY"
 
-[node name="CapacityLabel" type="Button" parent="SafeArea/GameArea/StatusBar"]
+[node name="CapacityLabel" type="Button" parent="SafeArea/GameArea/StatusBar/Strip/Summary"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-mouse_filter = 2
-focus_mode = 0
-theme_type_variation = &"HudChip"
+theme_type_variation = &"HudStat"
 icon = ExtResource("12_capacity")
-icon_max_width = 27
+icon_max_width = 31
 text = "UI_HUD_CAPACITY"
+
+[node name="Care" type="HBoxContainer" parent="SafeArea/GameArea/StatusBar"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="WaterLabel" type="Button" parent="SafeArea/GameArea/StatusBar/Care"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"HudChip"
+clip_text = true
+text_overrun_behavior = 3
+icon = ExtResource("10_water")
+icon_max_width = 30
+text = "WATER_DRY"
+
+[node name="WaterMeter" type="ProgressBar" parent="SafeArea/GameArea/StatusBar/Care/WaterLabel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchor_left = 0.055
+anchor_right = 0.945
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_top = -12.0
+offset_bottom = -6.0
+mouse_filter = 2
+theme_type_variation = &"CareMeter"
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="Sip" type="Button" parent="SafeArea/GameArea/StatusBar/Care"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(146, 56)
+text = "CARE_SIP"
+theme_type_variation = &"WaterDockButton"
+
+[node name="Dew" type="Button" parent="SafeArea/GameArea/StatusBar/Care"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+custom_minimum_size = Vector2(126, 56)
+text = "CARE_DEW"
+icon = ExtResource("9_coin")
+icon_max_width = 26
+theme_type_variation = &"JournalButton"
+
+[node name="Tracking" type="HBoxContainer" parent="SafeArea/GameArea/StatusBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Pinned" type="Button" parent="SafeArea/GameArea/StatusBar/Tracking"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"GuideButton"
+clip_text = true
+text_overrun_behavior = 3
+icon = ExtResource("14_journal")
+icon_max_width = 25
+
+[node name="Paired" type="Button" parent="SafeArea/GameArea/StatusBar/Tracking"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 50)
+theme_type_variation = &"GuideButton"
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="JarSlot" type="AspectRatioContainer" parent="SafeArea/GameArea"]
 layout_mode = 2
@@ -420,7 +485,7 @@ theme_type_variation = &"ToastPanel"
 [node name="ToastLabel" type="Label" parent="ToastSafeArea/ToastLayer/ToastPanel"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.976471, 0.960784, 0.866667, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 23
 text = "TOAST_NEW_PLANT"
 horizontal_alignment = 1
 vertical_alignment = 1

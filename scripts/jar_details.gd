@@ -9,6 +9,9 @@ var moss_glass := false
 var pairs: Array[Dictionary] = []
 var show_hearts := true
 var _time := 0.0
+var _burst_left := 0.0
+var _burst_at := Vector2.ZERO
+var expect_visitor := false
 var _preview: JarDefinition
 @onready var plant_bounds: Control = get_node_or_null("../PlantBounds")
 
@@ -22,9 +25,13 @@ static func preview(jar: JarDefinition) -> JarDetails:
 	return miniature
 
 
+func celebrate(center: Vector2) -> void:
+	_burst_at = center
+	_burst_left = 2.5
+
+
 func _process(delta: float) -> void:
-	if (pairs.is_empty() or not show_hearts) and decoration < 2:
-		return
+	_burst_left = maxf(0.0, _burst_left - delta)
 	_time += delta
 	queue_redraw()
 
@@ -41,19 +48,57 @@ func _draw() -> void:
 	draw_line(Vector2(x, size.y * 0.18), Vector2(x, size.y * 0.39), reflection, 10, true)
 	for y in [0.18, 0.39, 0.43]:
 		draw_circle(Vector2(x, size.y * y), 5, reflection)
+	_pollen()
+	# A second inner reflection gives the heavy glass foot some depth.
+	draw_line(Vector2(80, size.y - 13), Vector2(size.x - 80, size.y - 13), reflection, 7, true)
 	var corner := Vector2(size.x - 84, size.y - 84)
 	draw_arc(corner, 62, 0.05, 1.25, 16, reflection, 6, true)
 	if moss_glass:
 		_moss_border(size.x * 0.12, size.x * 0.88, size.y * 0.966, 17, 1.0)
 	if decoration > 0:
-		_garland()
+		_garland(size, 3)
 	if not show_hearts:
 		return
 	for pair in pairs:
 		var midpoint: Vector2 = (pair.first.position_normalized + pair.second.position_normalized) * 0.5
 		var p := plant_bounds.position + plant_bounds.size * midpoint
-		p.y -= 43.0 + sin(_time * 3.1) * 3.0
+		if pair.fraction > 0.03:
+			var r: float = 4.0 + pair.fraction * 6.0
+			draw_circle(p, r + 5.0 + 1.5 * cos(_time * 3), Color(1, 0.94, 0.53, 0.32))
+			draw_circle(p, r, Color("ffed98"))
+			draw_circle(p - Vector2(1, 2), r * 0.52, Color("fffdec"))
+			if pair.fraction > 0.5:
+				_leaf(p + Vector2(5, -r), -0.5, 7)
+		p.y -= 53.0 + sin(_time * 3.1) * 3.0
 		_heart(p, pair.fraction)
+
+
+func _pollen() -> void:
+	for i in 18:
+		var phase := fposmod(_time * (0.029 + i % 4 * 0.008) + i * 0.618, 1.0)
+		var drift := sin(_time * 0.54 + i * 2.9) * 15
+		var p := Vector2(size.x * (0.1 + fposmod(i * 0.283, 0.8)) + drift, size.y * (0.85 - phase * 0.70))
+		var brightness := sin(PI * phase) * (0.36 + 0.26 * cos(_time + i))
+		draw_circle(p, 5.0, Color(1, 0.95, 0.57, brightness * 0.2))
+		draw_circle(p, 1.7 + i % 3 * 0.4, Color(1, 1, 0.83, brightness))
+	if not show_hearts:
+		return
+	if expect_visitor:
+		var point := Vector2(size.x * 0.5, size.y * 0.21 + sin(_time * 2) * 6.0)
+		for i in 7:
+			var angle := i * TAU / 7.0 + _time
+			var pos := point + Vector2.from_angle(angle) * (13.0 + 6 * cos(_time * 2.0))
+			draw_circle(pos, 3.2, Color("fff4af"))
+	if _burst_left > 0.0:
+		var start := plant_bounds.position + plant_bounds.size * _burst_at
+		var t := 1.0 - _burst_left / 2.5
+		for i in 16:
+			var angle := TAU * i / 16.0
+			var at := start + Vector2.from_angle(angle) * (25 + 105 * sin(t * 1.5)) + Vector2(0, t * t * 60)
+			var tint := Color("fff59b") if i % 2 == 0 else Color("fffdea")
+			tint.a = 1.0 - t
+			draw_line(at - Vector2(6, 0), at + Vector2(6, 0), tint, 2, true)
+			draw_line(at - Vector2(0, 7), at + Vector2(0, 7), tint, 3, true)
 
 
 func _draw_miniature() -> void:
@@ -69,6 +114,10 @@ func _draw_miniature() -> void:
 	frame.set_corner_radius_all(6)
 	draw_style_box(frame, Rect2(left - 4, center.y - 38, width + 8, 14))
 	draw_line(Vector2(left + 10, center.y - 18), Vector2(left + 10, center.y + 5), Color.WHITE, 5, true)
+	if decoration > 0:
+		draw_set_transform(Vector2(left, center.y - 26), 0.0, Vector2(0.46, 0.46))
+		_garland(Vector2(width / 0.46, 100), 1)
+		draw_set_transform(Vector2.ZERO)
 	if _preview.moss_trim:
 		_moss_border(left + 9, left + width - 9, center.y + 29, 5, 0.55)
 
@@ -101,14 +150,14 @@ func _heart(p: Vector2, progress: float) -> void:
 		draw_arc(p, 17, -PI / 2, TAU * progress - PI / 2, 36, Color("398168"), 3.0, true)
 
 
-func _garland() -> void:
+func _garland(area: Vector2, repeats: int) -> void:
 	var cord := PackedVector2Array()
 	for i in 65:
 		var t := i / 64.0
-		cord.append(Vector2(size.x * t, size.y * 0.106 + 19.0 * absf(sin(t * PI * 3))))
+		cord.append(Vector2(area.x * t, area.y * 0.106 + 19.0 * absf(sin(t * PI * repeats))))
 	draw_polyline(cord, Color("765639"), 3.0, true)
 	draw_polyline(cord, Color("edcc87"), 1.2, true)
-	for i in range(2, 64, 5):
+	for i in range(2, 64, 5 if repeats == 3 else 17):
 		var p := cord[i]
 		var sway := sin(_time * 1.8 + i) * 2.0
 		match decoration:

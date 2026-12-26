@@ -110,7 +110,7 @@ required_water_state = &"wet"
 
 [resource]
 script = ExtResource("1_tuning")
-young_duration_seconds = 60.0
+young_duration_seconds = 40.0
 adult_duration_seconds = 43200.0
 foreground_tick_seconds = 1.0
 autosave_interval_seconds = 30.0
@@ -120,7 +120,7 @@ bottom_watering_multiplier = 0.25
 side_watering_multiplier = 0.2
 watering_stream_x_normalized = 0.5
 watering_horizontal_reach = 0.5
-water_evaporation_per_second = 0.00004
+water_evaporation_per_second = 0.00003
 wetness_decay_per_second = 0.00002
 submerged_wetting_per_second = 0.003
 plant_water_footprint_height = 0.16
@@ -143,6 +143,11 @@ mutation_submerged_average_threshold = 0.8
 light_memory_seconds = 21600
 current_moisture_share = 0.65
 rare_trait_chance = 0.08
+welcome_variant = &"leaf_cap"
+welcome_pair_seconds = 240
+second_arrival_min_seconds = 300
+second_arrival_max_seconds = 530
+small_pour_fraction = 0.25
 reproduction_contact_distance = 0.17
 reproduction_attempt_seconds = 3600.0
 reproduction_base_success_chance = 0.55
@@ -153,14 +158,27 @@ reproduction_limit_min = 1
 reproduction_limit_max = 5
 reproduction_canonical_plant_bounds_size = Vector2(540, 780)
 contact_tolerance_pixels = 2.0
-first_arrival_min_seconds = 60
-first_arrival_max_seconds = 90
+first_arrival_min_seconds = 50
+first_arrival_max_seconds = 70
 spawn_placement_samples = 12
-spawn_interval_min_seconds = 5400.0
-spawn_interval_max_seconds = 7200.0
+spawn_interval_min_seconds = 3000.0
+spawn_interval_max_seconds = 4200.0
 spawn_base_success_chance = 0.76
+crowded_free_spaces = 3
+crowded_arrival_multiplier = 0.1
 spawn_mutation_chance = 0.38
 maximum_events_per_advance = 512
 initial_coins = 20
+discovery_coins = 8
+dew_coins = 1
+photo_variant_coins = 2
+journey_coins = Dictionary[StringName, int]({
+&"adult": 4,
+&"family": 8,
+&"grandchild": 14,
+&"night": 10,
+&"photo": 4,
+&"pet": 2
+})
 second_garden_discoveries = 3
 decoration_unlocks = PackedInt32Array(0, 2, 5, 10)

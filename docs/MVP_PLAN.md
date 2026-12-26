@@ -175,20 +175,28 @@ The MVP retains two jars and three places. Clear glass favors natural visitors, 
 
 The journal adds three collection decorations, an unlockable second garden that grows alongside the first, and a private local photo album. These give the existing varieties and places further uses. No additional biome or jar material is planned until player feedback identifies a missing choice.
 
-### Balance checks for Phases 5 and 7
+### First-visit and return checks
 
-These are deterministic simulation samples with the prototype Resources. They measure outcomes, while player enjoyment still needs human playtesting.
+The revised opening adds a Forest invitation, early family growth, moisture forecasts, petting, illustrated profiles, first-time rewards and a collection journey. The timings and coin values are prototype settings in `resources/prototype_mvp_tuning.tres`.
 
-- **First visit.** In 1,000 new clear forest jars starting at noon plus offsets of 0–999 seconds, one pour and no dragging gave six residents after one hour. 338 found Leaf Cap. After eight hours the mean was 7.68 residents, with no full or entirely old jars. At 24 hours, 423 were full and 36 contained only elders. Check how daily visitors use the sanctuary and market.
-- **Discovery.** Across 180 starting seconds per recipe and jar, each of the nine recipes produced a discovery under matching care. The setup follows `_try_recipe` in `tests/living_garden_tests.gd`. Glow Pod appeared in 13 of 180 targeted trials in each jar. A recipe's weight alone could not control rarity when it was the sole match.
-- **Jars and places.** In 200 starts per combination at 09:00 plus offsets of 0–199 seconds, with one pour and the same pair together, 11.5–16.5% of clear jars filled within eight hours. No moss jars filled. Forest visitors averaged 2.77 in clear glass and 2.23 in moss. A single pour yielded no rainforest discoveries in this sample, so the stall points players toward deeper water.
-- **Mobile interaction.** The Android emulator exercised actual touch input, cold restart, welcome, pairing, favorites, photos and system Back. It used the OpenGL fallback because the emulator's Vulkan queue failed to present. Desktop rendering used the Mobile renderer. Physical iOS and Android testing remains open.
+The balance sample used clear Forest jars with one initial pour. Each group used 500 starts at midnight and 500 at noon with offsets of 0–499 seconds. One group kept the starting positions. The other held the first two residents together at normalized positions (0.29, 0.30) and (0.42, 0.30). There were no sales, purchases or later care actions.
+
+| Outcome | Starting positions | One pair |
+| --- | ---: | ---: |
+| Leaf-Cap by 75 seconds | 1,000 | 1,000 |
+| First child by five minutes | 0 | 1,000 |
+| Mean residents at eight hours | 8.96 | 9.97 |
+| Full at eight hours | 1 | 121 |
+| Full at 24 hours | 292 | 694 |
+| Only elders at 24 hours | 14 | 174 |
+
+After a day, many paired gardens still need space. Watch how returning players find the sanctuary and market before changing capacity. `tests/living_garden_tests.gd` exercises both day and night introductions, the regular recipes independently in both jars, crowding, migration and equivalent offline progress.
 
 ## Phase 7.5 — Browser Demo and GitHub Pages
 
 **Status: Implemented**
 
-- The README links to a portrait web build with desktop mouse and mobile touch controls.
+- The README links to a portrait web build with desktop mouse and mobile touch controls. Wide screens have optional live notes and an illustrated collection. Fullscreen hides those panels.
 - Browser-local saves, return progress, audio and photos use the same game systems as mobile.
 - Pull requests to `main` and pushes to `main` run canonical validation, a release export and browser tests. Only a passing push build on `main` publishes to GitHub Pages.
 

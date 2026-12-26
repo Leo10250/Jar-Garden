@@ -54,7 +54,7 @@
     }
     #loading img { width: min(40%, 145px); }
     progress { width: min(65%, 220px); height: 10px; accent-color: #48785b; }
-    header, .leaves { display: none; }
+    header, .leaves, .page, #book-toggle { display: none; }
     button {
       display: inline-flex;
       justify-content: center;
@@ -125,7 +125,53 @@
       h1 { display: flex; align-items: center; gap: .3em; margin: 0; font-size: clamp(1.25rem, 2vw, 2rem); }
       h1 img { width: 1.9em; }
       nav { display: flex; gap: 10px; }
-      #fullscreen { padding: 0; }
+      #fullscreen, #book-toggle { padding: 0; }
+    }
+    @media (min-width: 1024px) and (min-height: 630px) and (min-aspect-ratio: 6/5) {
+      main:not(:fullscreen) #book-toggle { display: inline-flex; }
+      #book-toggle[aria-pressed=true] { background: #295841; color: #fffbed; }
+      main:not(:fullscreen):not(.quiet) .page { display: block; }
+      .page {
+        position: absolute;
+        top: 50%;
+        width: min(20rem, 45vw - 27.5vh);
+        max-height: 71vh;
+        overflow: auto;
+        scrollbar-width: thin;
+        padding: clamp(18px, 1.8vw, 28px);
+        border: 1px solid #fffdf2;
+        border-radius: 24px;
+        background: #fffbedf2;
+        box-shadow: 0 10px 30px #2941261a, inset 0 0 0 5px #fffdf166;
+        font-size: clamp(.9rem, 1.15vw, 1rem);
+        overflow-wrap: break-word;
+      }
+      #notes { left: calc(25% - 13.75vh); transform: translate(-50%, -50%); }
+      #book { right: calc(25% - 13.75vh); transform: translate(50%, -50%); }
+      .page h2 { display: flex; align-items: center; justify-content: space-between; font-size: 1.38em; }
+      .page h3 { margin: 0 0 .55em; font-size: 1.05em; }
+      .page p { margin: .45em 0 0; color: #45634b; }
+      .page .label { margin: 0 0 .45em; text-transform: uppercase; letter-spacing: .11em; font-size: .77em; }
+      .page .highlight { color: #216862; }
+      .divider { margin: 1.1em 0; border-top: 1px dashed #a3b69b; }
+      #pinned { float: right; width: 30%; margin: -.3em 0 .4em .5em; }
+      #count { background: #e3edce; border-radius: 1em; padding: .15em .7em; font-size: .67em; }
+      #stamps { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45em; margin: 1em 0; }
+      .stamp {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        border: 1px solid #d6dfbc;
+        background: #f8efd6;
+      }
+      .stamp img { width: 92%; }
+      .stamp.unknown { background: #eff0dc; border-style: dashed; }
+      .unknown img, #pinned { filter: brightness(0) saturate(100%) invert(31%) sepia(10%) saturate(1515%) hue-rotate(94deg); }
+      .unknown img { opacity: .55; }
+      #recent { display: grid; gap: .45em; }
+      #recent div { display: flex; align-items: center; gap: .8em; }
+      #recent img { width: 2.8em; }
     }
   </style>
   $GODOT_HEAD_INCLUDE
@@ -137,6 +183,12 @@
     <header>
       <h1><img src="leaf_cap.png" alt="">$GODOT_PROJECT_NAME</h1>
       <nav>
+        <button id="book-toggle" aria-pressed="true" aria-controls="notes book">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/>
+            <path d="M5 9q2-1 4 0m6 0q2-1 4 0M5 13q2-1 4 0m6 0q2-1 4 0"/>
+          </svg>
+        </button>
         <button id="help" data-copy="help"></button>
         <button id="fullscreen" hidden>
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -145,6 +197,24 @@
         </button>
       </nav>
     </header>
+    <aside class="page" id="notes" aria-labelledby="notes-title" hidden>
+      <p class="label" id="location"></p>
+      <h2 id="notes-title" data-copy="upcoming"></h2>
+      <p id="arrival"></p>
+      <p id="pair" class="highlight" hidden></p>
+      <div class="divider"></div>
+      <img id="pinned" alt="" hidden>
+      <h3 id="clue-title"></h3>
+      <p id="clue"></p>
+      <p id="condition" class="highlight" hidden></p>
+    </aside>
+    <aside class="page" id="book" aria-labelledby="book-title" hidden>
+      <h2><span id="book-title" data-copy="collection"></span> <span id="count"></span></h2>
+      <div id="stamps"></div>
+      <div class="divider"></div>
+      <h3 data-copy="recent"></h3>
+      <div id="recent"></div>
+    </aside>
     <section id="garden">
       <canvas id="canvas" tabindex="0" aria-label="$GODOT_PROJECT_NAME"></canvas>
       <div id="loading" role="status">
@@ -159,6 +229,7 @@
       <h2 id="guide" data-copy="help"></h2>
       <p data-copy="care"></p>
       <p data-copy="discovery"></p>
+      <p data-copy="more"></p>
       <p data-copy="save"></p>
       <form method="dialog"><button data-copy="back"></button></form>
     </dialog>
@@ -168,7 +239,10 @@
     const languages = {
       en: {
         loading: "Growing your garden…", help: "How to play", back: "Back to the jar",
-        care: "Water the jar, then tap a blob to meet it. Drag two grown blobs together until a heart appears.",
+        care: "Water the jar, then tap a blob to meet it. Hold to pet it. Drag two adults together until a heart appears, then leave them close.",
+        upcoming: "Coming up", pin: "Pinned clue", hint: "Garden tip",
+        collection: "Collection", recent: "Recent discoveries", toggle: "Show garden notes",
+        more: "Tap your coins for goals and rewards. Try a small pour to gently change the moisture.",
         discovery: "Find a silhouette in the Stall and pin its clue. Check your Journal when you come back to see who grew or arrived.",
         save: "Your garden and photos stay in this browser. Clearing site data or ending a private session can erase them.",
         full: "Enter fullscreen", exit: "Exit fullscreen", retry: "Try again",
@@ -177,7 +251,10 @@
       },
       zh: {
         loading: "花园正在生长…", help: "玩法介绍", back: "回到罐子",
-        care: "给罐子浇水，点按团子认识它。把两个成年的团子拖到一起，直到出现爱心。",
+        care: "给罐子浇水，轻点团子认识它，长按抚摸它。把两个成年团子拖到一起，看到爱心后让它们待在一起。",
+        upcoming: "即将发生", pin: "已固定线索", hint: "花园提示",
+        collection: "图鉴", recent: "最近发现", toggle: "显示花园笔记",
+        more: "轻点金币查看目标和奖励。试试少量浇水，慢慢调整罐子的湿润度。",
         discovery: "在摊位中找到剪影并固定线索。回来时翻开花园手记，看看谁长大了，有哪些新伙伴。",
         save: "花园和照片只保存在此浏览器中。清除网站数据或结束隐私浏览可能会清除它们。",
         full: "进入全屏", exit: "退出全屏", retry: "重试",
@@ -193,6 +270,69 @@
     }
 
     const canvas = document.querySelector("canvas");
+    const main = document.querySelector("main");
+    const toggle = document.querySelector("#book-toggle");
+    toggle.title = copy.toggle;
+    toggle.setAttribute("aria-label", copy.toggle);
+    toggle.onclick = () => {
+      toggle.setAttribute("aria-pressed", String(!main.classList.toggle("quiet")));
+      canvas.focus();
+    };
+
+    const byId = id => document.getElementById(id);
+    function setLine(id, text) {
+      const node = byId(id);
+      if (node.textContent !== text) node.textContent = text;
+      node.hidden = !text;
+    }
+    function portrait(entry) {
+      const image = new Image();
+      image.src = entry.id + ".png";
+      image.alt = entry.name;
+      return image;
+    }
+    // Only paint again when the book changes, never replace portraits on a timer tick.
+    let previousEntries = "";
+    window.gardenBook = {
+      get visible() {
+        return toggle.offsetWidth > 0 && !main.classList.contains("quiet");
+      },
+      update(snapshot) {
+        const data = JSON.parse(snapshot);
+        setLine("location", data.garden);
+        setLine("arrival", data.arrival);
+        setLine("pair", data.pair);
+        setLine("clue-title", data.pinned ? copy.pin : copy.hint);
+        setLine("clue", data.clue);
+        setLine("condition", data.condition);
+        const entries = data.entries.filter(entry => /^[a-z_]+$/.test(entry.id));
+        const pin = entries.find(entry => entry.id === data.pinned);
+        const silhouette = byId("pinned");
+        silhouette.hidden = !pin;
+        if (pin && silhouette.getAttribute("src") !== pin.id + ".png") silhouette.src = pin.id + ".png";
+        const key = JSON.stringify(entries);
+        if (key !== previousEntries) {
+          previousEntries = key;
+          const known = entries.filter(entry => entry.order >= 0).sort((a, b) => b.order - a.order);
+          setLine("count", known.length + " / " + entries.length);
+          byId("stamps").replaceChildren(...entries.map(entry => {
+            const stamp = document.createElement("span");
+            stamp.className = entry.order >= 0 ? "stamp" : "stamp unknown";
+            stamp.title = entry.name;
+            stamp.append(portrait(entry));
+            return stamp;
+          }));
+          byId("recent").replaceChildren(...known.slice(0, 3).map(entry => {
+            const row = document.createElement("div");
+            const image = portrait(entry);
+            image.alt = "";
+            row.append(image, entry.name);
+            return row;
+          }));
+        }
+        byId("book").hidden = byId("notes").hidden = false;
+      }
+    };
     const dialog = document.querySelector("dialog");
     document.querySelector("#help").onclick = () => dialog.showModal();
     dialog.onclose = () => canvas.focus();

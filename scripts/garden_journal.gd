@@ -9,12 +9,13 @@ signal switch_requested
 signal decoration_requested(index: int)
 signal news_read
 signal sound_requested
-signal unpin_requested
+signal clue_requested(variant_id: StringName)
 signal collection_requested
+signal market_requested
 signal camera_requested
 signal dismissed
 
-enum Page { NOTES, GARDENS, SANCTUARY, PHOTOS, BLOB }
+enum Page { NOTES, GARDENS, SANCTUARY, PHOTOS, BLOB, JOURNEY }
 const TAB_KEYS := ["J_NOTES", "J_GARDENS", "J_SANCTUARY", "J_PHOTOS"]
 const TRIM_KEYS := ["TRIM_PLAIN", "TRIM_DAISIES", "TRIM_LANTERNS", "TRIM_STARS"]
 const PLANT := preload("res://scenes/plant.tscn")
@@ -28,9 +29,13 @@ var page := Page.NOTES
 var selected_id := ""
 var _photo_index := 0
 var _status: Label
+var _stage_caption: Label
+var _drops: Array[TextureRect] = []
+var _growth: ProgressBar
 var _name_edit: LineEdit
 var _track: Label
 var _schedule: Label
+var _forecast: Label
 var _welcome := false
 var _away_seconds := 0
 var _last_notes := ""
@@ -139,9 +144,13 @@ func _rebuild(preserve_scroll: bool = false) -> void:
 		rows.remove_child(child)
 		child.queue_free()
 	_status = null
+	_stage_caption = null
+	_drops.clear()
+	_growth = null
 	_name_edit = null
 	_track = null
 	_schedule = null
+	_forecast = null
 	for i in tabs.get_child_count():
 		var tab := tabs.get_child(i) as Button
 		tab.set_pressed_no_signal(page == i)
@@ -159,6 +168,8 @@ func _rebuild(preserve_scroll: bool = false) -> void:
 			_photos()
 		Page.BLOB:
 			_details()
+		Page.JOURNEY:
+			_journey()
 	scroll.set_deferred("scroll_vertical", previous)
 	if not preserve_scroll:
 		close_button.grab_focus.call_deferred()
@@ -168,6 +179,7 @@ func _notes_key() -> String:
 	var other := state.other_garden
 	return str([state.arrival_ids, state.discovery_ids, state.grew_up, state.grew_old,
 		state.discovered_variant_ids.size(), state.discovered_trait_ids.size(), state.pinned_variant_id,
+		state.journey, state.coins, state.welcome_pending, state.first_pair_pending,
 		other.plants.size() if other != null else 0, other != null and other.has_news()])
 
 
@@ -177,22 +189,31 @@ func update_live() -> void:
 	if page == Page.BLOB:
 		var plant := state.find_relative(selected_id)
 		# Finishing a growth stage must not discard an in-progress nickname.
-		var typing := is_instance_valid(_name_edit) and _name_edit.has_focus()
-		if plant != null and not typing and int(plant.get_lifecycle_stage(tuning)) != _last_stage:
+		var editing := is_instance_valid(_name_edit) and plant != null and (
+			_name_edit.has_focus() or _name_edit.text != plant.nickname
+		)
+		if plant != null and not editing and (int(plant.get_lifecycle_stage(tuning)) != _last_stage or _notes_key() != _last_notes):
 			refresh()
 		elif is_instance_valid(_status) and plant != null:
+			_stage_caption.text = _stage_text(plant)
 			_status.text = _status_text(plant)
-	elif page in [Page.NOTES, Page.GARDENS, Page.SANCTUARY]:
+			_update_drops(plant.wetness)
+			if is_instance_valid(_growth):
+				_growth.visible = plant.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.YOUNG
+				_growth.value = plant.lifecycle_elapsed_seconds / tuning.young_duration_seconds
+	elif page in [Page.NOTES, Page.GARDENS, Page.SANCTUARY, Page.JOURNEY]:
 		if _notes_key() != _last_notes:
 			refresh()
 		else:
 			if is_instance_valid(_track):
 				_track.text = clue_text()
 			if is_instance_valid(_schedule):
-				_schedule.text = _arrival_time()
+				_schedule.text = arrival_time()
+			if is_instance_valid(_forecast):
+				_forecast.text = _water_forecast()
 
 
-func _news() -> void:
+func _news(full: bool) -> void:
 	var box := _card()
 	if _welcome:
 		title.text = tr("J_WELCOME")
@@ -211,7 +232,7 @@ func _news() -> void:
 	var featured := _featured_arrival()
 	if featured != null:
 		var row := _row(box)
-		_portrait(row, featured, true)
+		_portrait(row, featured, true, true)
 		var introduction := VBoxContainer.new()
 		introduction.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		introduction.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -231,10 +252,24 @@ func _news() -> void:
 			_text(box, tr("J_FOUND") % _variant(id), true)
 	_new_rewards(box)
 	_button(box, tr("J_SHOW" if featured != null else "J_READ"), news_read.emit, "ReadNews")
+	if full:
+		_room_options(box)
+	var others: Array[PlantState] = []
 	for id in state.arrival_ids:
 		var member := state.find_plant(id)
 		if member != null and member != featured:
-			_relative_row(box, member)
+			others.append(member)
+	if not others.is_empty():
+		_roster(box, others)
+
+
+func _room_options(box: Control) -> void:
+	_text(box, tr("CLUE_FULL"), true)
+	_text(box, tr("J_FULL"))
+	_forecast = _text(box, _water_forecast())
+	var links := _row(box)
+	_button(links, tr("J_SANCTUARY"), open_page.bind(Page.SANCTUARY), "ViewSanctuary")
+	_button(links, tr("UI_MARKET"), market_requested.emit, "VisitMarket")
 
 
 func _earned_here(threshold: int) -> bool:
@@ -247,7 +282,7 @@ func _new_rewards(box: Control) -> void:
 	if state.other_garden == null and _earned_here(tuning.second_garden_discoveries):
 		_button(box, tr("J_OPEN_READY"), open_page.bind(Page.GARDENS), "SeeGarden")
 	for i in range(1, mini(TRIM_KEYS.size(), tuning.decoration_unlocks.size())):
-		if _earned_here(tuning.decoration_unlocks[i]):
+		if i != state.decoration and _earned_here(tuning.decoration_unlocks[i]):
 			var reward := tr("J_NEW_TRIM") % tr(TRIM_KEYS[i])
 			_button(box, reward, open_page.bind(Page.GARDENS), "SeeTrim%d" % i)
 
@@ -265,44 +300,117 @@ func _featured_arrival() -> PlantState:
 	return first
 
 
-func _notes() -> void:
-	if state.has_news():
-		_news()
+func _care_notes(full: bool) -> void:
 	var guide := _card()
-	var jar := catalog.get_jar(state.active_jar_id)
 	if state.pinned_variant_id != &"":
 		_text(guide, tr("CLUE_TITLE"), true)
 		var target := catalog.get_variant(state.pinned_variant_id)
 		if target != null:
-			_text(guide, tr(target.undiscovered_hint_key))
-		_track = _text(guide, clue_text())
+			_text(guide, tr("INTRO_RECIPE") if state.welcome_pending and target.id == tuning.welcome_variant else tr(target.undiscovered_hint_key))
+		if not full:
+			_track = _text(guide, clue_text())
+			_schedule = _text(guide, arrival_time())
 		_text(guide, tr("CLUE_CARE") % ceili(tuning.light_memory_seconds / 3600.0))
-		_button(guide, tr("CLUE_DROP"), unpin_requested.emit, "Unpin")
-	elif jar != null and state.plants.size() >= jar.capacity:
-		_text(guide, tr("CLUE_FULL"), true)
-		_text(guide, tr("J_FULL"))
-		_button(guide, tr("J_SANCTUARY"), open_page.bind(Page.SANCTUARY), "ViewSanctuary")
+		_button(guide, tr("CLUE_DROP"), clue_requested.emit.bind(&""), "Unpin")
+	elif tuning.welcome_variant in state.discovery_ids and _next_clue(guide):
+		_schedule = _text(guide, arrival_time())
 	else:
 		_text(guide, tr("J_FIND"), true)
-		_text(guide, tr("J_START"))
-		_schedule = _text(guide, _arrival_time())
+		_text(guide, tr("INTRO_RECIPE" if state.welcome_pending else "J_START"))
+		_schedule = _text(guide, arrival_time())
 		_button(guide, tr("J_CLUES"), collection_requested.emit, "OpenCollection")
+	if not full:
+		_forecast = _text(guide, _water_forecast())
+
+
+func _notes() -> void:
+	var jar := catalog.get_jar(state.active_jar_id)
+	var full := jar != null and state.plants.size() >= jar.capacity
+	if state.has_news():
+		_news(full)
+	elif full:
+		_room_options(_card())
+	if not full or state.pinned_variant_id != &"":
+		_care_notes(full)
 	var progress := _card()
 	_text(progress, tr("J_PROGRESS") % [state.discovered_variant_ids.size(), catalog.plant_variants.size()], true)
+	_collection_stamps(progress)
 	_next_goal(progress)
+	_text(progress, tr("GOAL_CARE_HINT"))
 	_text(progress, tr("J_TRAITS") % [state.discovered_trait_ids.size(), PlantState.TRAITS.size()])
 	for trait_id in state.discovered_trait_ids:
 		_text(progress, tr("TRAIT_" + String(trait_id).to_upper()))
-	_button(progress, tr("J_REWARDS"), open_page.bind(Page.GARDENS), "ViewRewards")
+	var links := _row(progress)
+	_button(links, tr("J_JOURNEY"), open_page.bind(Page.JOURNEY), "Journey")
+	_button(links, tr("J_REWARDS"), open_page.bind(Page.GARDENS), "ViewRewards")
 	if state.plants.size() > state.arrival_ids.size():
 		var residents := _card()
 		_text(residents, tr("J_RESIDENTS"), true)
+		var members: Array[PlantState] = []
 		for plant in state.plants:
 			if plant.instance_id not in state.arrival_ids:
-				_relative_row(residents, plant)
+				members.append(plant)
+		_roster(residents, members)
 
 
-func _arrival_time() -> String:
+func _next_clue(guide: Control) -> bool:
+	# Start with the current habitat. A matching light state breaks ties.
+	var light: StringName = GardenSimulator.get_jar_cultivation_profile(state, tuning).light_state
+	var target: PlantVariantDefinition
+	for recipe in tuning.mutation_recipes:
+		if recipe == null or recipe.required_environment_id != state.active_environment_id:
+			continue
+		if recipe.target_variant_id in state.discovered_variant_ids or recipe.weight <= 0 or recipe.expression_chance <= 0:
+			continue
+		var candidate := catalog.get_variant(recipe.target_variant_id)
+		if candidate != null and (target == null or recipe.required_light_state == light):
+			target = candidate
+			if recipe.required_light_state == light:
+				break
+	if target == null:
+		return false
+	_text(guide, tr("FIND_CLUE"), true)
+	var row := _row(guide)
+	_stamp(row, target)
+	_text(row, tr(target.undiscovered_hint_key)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button(guide, tr("CLUE_PIN"), clue_requested.emit.bind(target.id), "PinNext")
+	return true
+
+
+func _stamp(parent: Control, definition: PlantVariantDefinition) -> void:
+	var host := Control.new()
+	host.custom_minimum_size = Vector2(96, 84)
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL if parent is GridContainer else Control.SIZE_SHRINK_CENTER
+	host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(host)
+	var stamp := PLANT.instantiate() as PlantView
+	host.add_child(stamp)
+	stamp.pivot_offset = PlantView.VIEW_CENTER
+	stamp.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
+	stamp.scale = Vector2.ONE * 0.86
+	stamp.apply_variant_definition(definition)
+	stamp.set_interaction_enabled(false)
+	stamp.set_mystery(definition.id not in state.discovered_variant_ids)
+	stamp.set_process(false)
+
+
+func _collection_stamps(parent: Control) -> void:
+	var grid := GridContainer.new()
+	grid.name = "CollectionStamps"
+	grid.columns = 5
+	parent.add_child(grid)
+	for definition in catalog.plant_variants:
+		if definition != null:
+			_stamp(grid, definition)
+
+
+func _water_forecast() -> String:
+	var seconds := GardenSimulator.moisture_forecast(state, tuning, catalog)
+	var label := _water(GardenSimulator.get_jar_cultivation_profile(state, tuning).water_state)
+	return tr("J_FORECAST") % [label, duration(seconds)] if seconds > 0 else tr("J_MOISTURE") % label
+
+
+func arrival_time() -> String:
 	var key := "J_FIRST" if state.first_arrival_pending else "J_NEXT_VISITOR"
 	return tr(key) % duration(state.next_spawn_unix_seconds - state.last_simulated_unix_seconds)
 
@@ -330,8 +438,12 @@ func clue_text() -> String:
 	if clue.is_empty():
 		return tr("J_START")
 	var recipe: PlantMutationRecipe = clue.recipe
-	var paired: bool = not recipe.allows_environmental
+	var paired: bool = clue.paired
 	match String(clue.reason):
+		"pour":
+			return tr("J_MORE_WATER")
+		"welcome":
+			return tr("WELCOME_CLUE")
 		"place":
 			return tr("CLUE_PLACE") % _name(catalog.get_environment(recipe.required_environment_id))
 		"full":
@@ -343,6 +455,8 @@ func clue_text() -> String:
 			return tr("CLUE_PARENTS") % " + ".join(names)
 		"pair":
 			return tr("CLUE_PAIR")
+		"time":
+			return tr("PAIR_TOO_LATE")
 		"settling":
 			return tr("CLUE_WAIT")
 		"light":
@@ -350,7 +464,157 @@ func clue_text() -> String:
 		"water":
 			var key := "CLUE_PAIR_WATER" if paired else "CLUE_WATER"
 			return tr(key) % [_water(clue.profile.water_state), _water(recipe.required_water_state)]
-	return tr("CLUE_MATCH_PAIR") if paired else tr("CLUE_MATCH")
+	return tr("CLUE_MATCH_PAIR" if paired else "CLUE_MATCH") % duration(clue.attempt_in)
+
+
+func _journey() -> void:
+	title.text = tr("J_JOURNEY")
+	var info := _card()
+	_text(info, tr("GOAL_WALLET") % state.coins, true)
+	_text(info, tr("GOAL_GUIDE") % tuning.discovery_coins)
+	_collection_stamps(info)
+	_next_goal(info)
+	_button(info, tr("J_CLUES"), collection_requested.emit, "OpenCollection")
+	var milestones := _card()
+	_text(milestones, tr("GOAL_CHAPTERS"), true)
+	var count := state.discovered_variant_ids.size()
+	_badge(milestones, tr("GOAL_DISCOVER"), count >= 2)
+	_badge(milestones, tr("GOAL_GARDEN"), state.other_garden != null)
+	_badge(milestones, tr("GOAL_FIVE"), count >= 5)
+	_badge(milestones, tr("GOAL_COMPLETE"), count == catalog.plant_variants.size())
+	_badge(milestones, tr("GOAL_TRAITS"), state.discovered_trait_ids.size() == PlantState.TRAITS.size())
+	var care := _card()
+	_text(care, tr("GOAL_CARE"), true)
+	for key in [&"adult", &"pet", &"photo", &"family", &"night", &"grandchild"]:
+		if tuning.journey_coins.has(key):
+			_badge(care, tr("GOAL_" + String(key).to_upper()), key in state.journey, tuning.journey_coins[key])
+	_button(care, tr("J_REWARDS"), open_page.bind(Page.GARDENS), "ViewRewards")
+
+
+func _badge(box: Control, copy: String, earned: bool, reward: int = 0) -> void:
+	var line := _row(box)
+	var icon := TextureRect.new()
+	icon.texture = preload("res://assets/icons/leaf.svg")
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.custom_minimum_size = Vector2(38, 42)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.modulate.a = 1.0 if earned else 0.28
+	line.add_child(icon)
+	var name_label := _text(line, copy)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var caption := tr("GOAL_DONE") if earned else tr("GOAL_OPEN")
+	if reward > 0 and not earned:
+		caption = tr("COIN_GAIN") % reward
+	var right := _text(line, caption, earned)
+	right.custom_minimum_size.x = 135
+	right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	right.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _show_drops(parent: Control, value: float) -> void:
+	var line := _row(parent)
+	var caption := _text(line, tr("J_WETNESS"))
+	caption.autowrap_mode = TextServer.AUTOWRAP_OFF
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for i in 5:
+		var drop := TextureRect.new()
+		drop.texture = preload("res://assets/icons/water.svg")
+		drop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		drop.custom_minimum_size = Vector2(29, 35)
+		drop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		drop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		line.add_child(drop)
+		_drops.append(drop)
+	_update_drops(value)
+
+
+func _update_drops(value: float) -> void:
+	for i in _drops.size():
+		_drops[i].modulate.a = lerpf(0.22, 1.0, clampf(value * _drops.size() - i, 0, 1))
+
+
+func _strip(parent: Control, value: float) -> ProgressBar:
+	var meter := ProgressBar.new()
+	meter.theme_type_variation = &"CareMeter"
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meter.max_value = 1.0
+	meter.step = 0.001
+	meter.value = value
+	meter.show_percentage = false
+	meter.custom_minimum_size.y = 12
+	meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	meter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(meter)
+	return meter
+
+
+func _roster(parent: Control, members: Array[PlantState], columns: int = 3) -> void:
+	var grid := GridContainer.new()
+	grid.columns = mini(columns, members.size())
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	parent.add_child(grid)
+	for plant in members:
+		var tile := VBoxContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(tile)
+		var center := CenterContainer.new()
+		tile.add_child(center)
+		_portrait(center, plant, false, true)
+		var label := _display(plant)
+		if plant.nickname.is_empty():
+			label = tr("PERSONALITY_" + String(plant.personality()).to_upper()) + "  " + str(plant.instance_id.get_slice("_", 1).to_int())
+		var button := _button(tile, label, inspect.bind(plant.instance_id), "View_" + plant.instance_id)
+		button.tooltip_text = _display(plant)
+
+
+func _branches(parent: Control, count: int, upward: bool) -> void:
+	var branch := Control.new()
+	branch.custom_minimum_size.y = 30
+	branch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(branch)
+	branch.draw.connect(func() -> void:
+		var color := Color("83a07b")
+		var span := branch.size
+		var top := span.y if upward else 0.0
+		var mid := span * 0.5
+		branch.draw_line(Vector2(mid.x, top), mid, color, 3.0, true)
+		for i in count:
+			var x := span.x * (i + 0.5) / count
+			branch.draw_line(mid, Vector2(x, mid.y), color, 3.0, true)
+			branch.draw_line(Vector2(x, mid.y), Vector2(x, span.y - top), color, 3.0, true)
+		branch.draw_circle(mid, 6.0, color)
+	)
+
+
+func _tree(box: Control, plant: PlantState) -> void:
+	var parents: Array[PlantState] = []
+	for i in plant.parent_instance_ids.size():
+		var relative := state.find_relative(plant.parent_instance_ids[i])
+		if relative != null:
+			parents.append(relative)
+		elif i < plant.parent_variant_ids.size():
+			_text(box, _variant(plant.parent_variant_ids[i]))
+	var children: Array[PlantState] = []
+	for group in [state.plants, state.sanctuary, state.ancestors]:
+		for child in group:
+			if selected_id in child.parent_instance_ids:
+				children.append(child)
+	if not parents.is_empty():
+		_text(box, tr("J_PARENTS"), true)
+		_roster(box, parents, 2)
+		_branches(box, parents.size(), true)
+	if not parents.is_empty() or not children.is_empty():
+		var center := CenterContainer.new()
+		box.add_child(center)
+		_portrait(center, plant)
+		_text(box, _display(plant), true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not children.is_empty():
+		_branches(box, mini(children.size(), 3), false)
+		_text(box, tr("J_CHILDREN"), true)
+		_roster(box, children)
 
 
 func _gardens() -> void:
@@ -379,7 +643,12 @@ func _gardens() -> void:
 			name_text = tr("TRIM_ACTIVE") % name_text
 		elif count < needed:
 			name_text = tr("TRIM_LOCK") % [name_text, needed]
-		var choose := _button(box, name_text, decoration_requested.emit.bind(i), "Trim%d" % i)
+		var option := _row(box)
+		var preview := JarDetails.preview(catalog.get_jar(state.active_jar_id))
+		preview.decoration = i
+		option.add_child(preview)
+		var choose := _button(option, name_text, decoration_requested.emit.bind(i), "Trim%d" % i)
+		choose.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		choose.disabled = i == state.decoration or count < needed
 	var sounds := _card()
 	_text(sounds, tr("J_AMBIENCE"), true)
@@ -409,6 +678,8 @@ func _photos() -> void:
 	var button := _button(box, tr("PHOTO_MODE"), camera_requested.emit, "Camera")
 	button.icon = CAMERA
 	_text(box, tr("PHOTO_LOCAL"))
+	_text(box, tr("PHOTO_FINDS") % [tuning.photo_variant_coins, state.photographed_variant_ids.size(),
+		maxi(0, catalog.plant_variants.size() - 1)])
 	var photos := album.photos()
 	if photos.is_empty():
 		return
@@ -420,6 +691,7 @@ func _photos() -> void:
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		preview.texture = ImageTexture.create_from_image(pic)
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(preview)
 	else:
 		_text(box, tr("PHOTO_ERROR"))
@@ -453,19 +725,21 @@ func _details() -> void:
 		_button(rows, tr("J_BACK"), back, "Return")
 	var box := _card()
 	var hero := _row(box)
-	_portrait(hero, plant)
+	_portrait(hero, plant, true)
 	var intro := VBoxContainer.new()
 	intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero.add_child(intro)
 	_text(intro, _display(plant), true)
-	var stage := tr("STAGE_" + plant.get_lifecycle_stage_name(tuning).to_upper())
-	if not active:
-		stage = tr("J_RETIRED" if retired else "J_ANCESTOR")
-	_text(intro, "%s  ·  %s" % [stage, _variant(plant.variant_id)])
+	_stage_caption = _text(intro, _stage_text(plant))
+	_text(intro, tr("QUIRK_" + String(plant.personality()).to_upper()))
 	if plant.trait_id != &"":
 		_text(box, tr("J_RARE") % tr("TRAIT_" + String(plant.trait_id).to_upper()), true)
 	if active:
 		_status = _text(box, _status_text(plant))
+		if _last_stage == PlantState.LifecycleStage.YOUNG:
+			_growth = _strip(box, plant.lifecycle_elapsed_seconds / tuning.young_duration_seconds)
+		_show_drops(box, plant.wetness)
+		_text(box, tr("PET_TIP"))
 	if active or retired:
 		var name_row := _row(box)
 		var edit := LineEdit.new()
@@ -493,27 +767,13 @@ func _details() -> void:
 	var light := tr("LIGHT_" + String(plant.birth_light_state).to_upper())
 	var source := tr("BIRTH_" + String(plant.birth_source).to_upper())
 	_text(family, tr("J_BIRTH") % [source, place, light, roundi(plant.birth_water_level * 100)])
-	if plant.birth_recipe_id != &"":
+	if plant.birth_recipe_id == GameState.WELCOME_RECIPE:
+		_text(family, tr("INTRO_RECIPE"))
+	elif plant.birth_recipe_id != &"":
 		var variant := catalog.get_variant(plant.variant_id)
 		if variant != null:
 			_text(family, tr(variant.discovered_recipe_key))
-	if not plant.parent_instance_ids.is_empty():
-		_text(family, tr("J_PARENTS"), true)
-		for i in plant.parent_instance_ids.size():
-			var relative := state.find_relative(plant.parent_instance_ids[i])
-			if relative != null:
-				_relative_row(family, relative)
-			elif i < plant.parent_variant_ids.size():
-				_text(family, _variant(plant.parent_variant_ids[i]))
-	var children: Array[PlantState] = []
-	for group in [state.plants, state.sanctuary, state.ancestors]:
-		for child in group:
-			if selected_id in child.parent_instance_ids:
-				children.append(child)
-	if not children.is_empty():
-		_text(family, tr("J_CHILDREN"), true)
-		for child in children:
-			_relative_row(family, child)
+	_tree(family, plant)
 	if active and _last_stage == PlantState.LifecycleStage.OLD and not state.is_ecology_anchor(plant):
 		var rest := _card()
 		_text(rest, tr("J_RETIRE_INFO"))
@@ -529,9 +789,19 @@ func _submit_name(value: String, id: String) -> void:
 	nickname_requested.emit(id, value)
 
 
+func _stage_text(plant: PlantState) -> String:
+	var stage := tr("STAGE_" + plant.get_lifecycle_stage_name(tuning).to_upper())
+	if plant not in state.plants:
+		stage = tr("J_RETIRED" if plant in state.sanctuary else "J_ANCESTOR")
+	var caption := "%s  ·  %s" % [stage, tr("PERSONALITY_" + String(plant.personality()).to_upper())]
+	if not plant.nickname.is_empty():
+		caption = _variant(plant.variant_id) + "  ·  " + caption
+	return caption
+
+
 func _status_text(plant: PlantState) -> String:
 	var age := plant.lifecycle_elapsed_seconds
-	var text := tr("J_STATUS") % [duration(age), roundi(plant.wetness * 100)]
+	var text := tr("J_STATUS") % duration(age)
 	if plant.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.YOUNG:
 		return text + "\n" + tr("J_GROW_TIME") % duration(tuning.young_duration_seconds - age)
 	if plant.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.OLD:
@@ -545,9 +815,12 @@ func _status_text(plant: PlantState) -> String:
 	for pair in GardenSimulator.get_eligible_pairs(state, tuning, jar.capacity, catalog):
 		if plant != pair.first and plant != pair.second:
 			continue
-		var progress := float(state.reproduction_pair_progress.get(pair.key, 0.0))
 		var other: PlantState = pair.second if plant == pair.first else pair.first
-		partners.append(tr("J_PAIRING") % [_display(other), duration(tuning.reproduction_attempt_seconds - progress)])
+		if not pair.can_finish:
+			partners.append(tr("J_TOO_LATE") % _display(other))
+		else:
+			var key := "J_FIRST_PAIR" if pair.introductory else "J_PAIRING"
+			partners.append(tr(key) % [_display(other), duration(pair.remaining)])
 	if partners.is_empty():
 		partners.append(tr("CLUE_PAIR"))
 	return text + "\n" + tr("J_LIMIT") % (plant.reproduction_limit - plant.reproduction_count) + "\n" + "\n".join(partners)
@@ -563,11 +836,11 @@ func duration(seconds: float) -> String:
 
 func _relative_row(parent: Control, plant: PlantState) -> void:
 	var line := _row(parent)
-	_portrait(line, plant)
+	_portrait(line, plant, false, true)
 	_button(line, _display(plant), inspect.bind(plant.instance_id), "View_" + plant.instance_id)
 
 
-func _portrait(parent: Control, plant: PlantState, featured: bool = false) -> void:
+func _portrait(parent: Control, plant: PlantState, featured: bool = false, interactive: bool = false) -> void:
 	var center := Control.new()
 	center.custom_minimum_size = Vector2(162, 155) if featured else Vector2(112, 98)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -575,11 +848,21 @@ func _portrait(parent: Control, plant: PlantState, featured: bool = false) -> vo
 	var preview := PLANT.instantiate() as PlantView
 	center.add_child(preview)
 	preview.pivot_offset = PlantView.VIEW_CENTER
+	preview.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_KEEP_SIZE)
 	if featured:
 		preview.scale = Vector2.ONE * 1.42
 	preview.apply_variant_definition(catalog.get_variant(plant.variant_id))
 	preview.set_interaction_enabled(false)
 	preview.show_details(plant, plant.instance_id in state.arrival_ids)
+	if interactive:
+		var hit := Button.new()
+		hit.name = "Portrait_" + plant.instance_id
+		hit.flat = true
+		hit.mouse_filter = Control.MOUSE_FILTER_PASS
+		hit.tooltip_text = _display(plant)
+		hit.pressed.connect(inspect.bind(plant.instance_id))
+		center.add_child(hit)
+		hit.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _display(plant: PlantState) -> String:
@@ -603,6 +886,7 @@ func _water(id: StringName) -> String:
 func _card() -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.theme_type_variation = &"StallCard"
+	card.mouse_filter = Control.MOUSE_FILTER_PASS
 	rows.add_child(card)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
@@ -634,6 +918,7 @@ func _text(parent: Control, copy: String, heading: bool = false) -> Label:
 func _button(parent: Control, copy: String, action: Callable, key: String) -> Button:
 	var button := Button.new()
 	button.name = key
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.custom_minimum_size.y = 56
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER

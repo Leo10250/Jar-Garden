@@ -74,7 +74,9 @@ It should feel more like a tiny living collectible creature that happens to belo
 
 ### Expressions
 
-Blobs blink, glance at a neighbor, yawn, and sometimes doze with bubbles at night. Young offspring lean toward a nearby parent. A pour brings out a happy bounce. Picking up and releasing a blob gives it a gentle squish and rebound. Tiny Gardeners sprinkle droplets and Glow Pods shine at night.
+The five starting friends have distinct personalities. Sleepy naps in daylight, Curious watches water and visitors, Playful hops, Shy blushes near a friend, and Cuddly leans toward a neighbor. Blobs blink, yawn and sometimes doze with bubbles at night. Young offspring look toward a parent. A pour brings out a happy bounce. Picking up and releasing a blob gives it a gentle squish and rebound. Tiny Gardeners sprinkle droplets and Glow Pods shine at night.
+
+In a sparse jar, friends with space around them appear about 18% larger. Pollen drifts past the glass and the rim glitters before the introductory visitor arrives.
 
 These gestures are visual. A sleeping blob still grows and can reproduce. A Gardener's droplets do not raise the water level.
 
@@ -117,7 +119,9 @@ When a new game starts:
 - The five initial plants are the same base/common type.
 - Visually, they are the basic **white cute dumpling/blob plants with faces**.
 
-The opening should give the player something to see before they put the phone down. In the current tuning, the five friends become adults after a minute. A new garden with room gets one natural arrival after 60–90 seconds, even if the player closes the game. A variety is still a surprise. Loading an older garden never repeats this introduction.
+In the prototype, the five friends become adults after 40 seconds. A new garden with room welcomes its first visitor after 50–70 seconds and another by the ten-minute mark, even if the player closes the game.
+
+In the first garden, watering the Forest before the visit invites a Leaf-Cap even at night. One full pour is enough. Several small pours also work. A player who misses the invitation can still water later for a visit within 70 seconds if there is room. This one-time introduction unlocks the Daisy Chain with the second variety. The journal offers a clue for another resident of the current place. Later discoveries use the regular recipes and chances. Older gardens keep their scheduled opportunities.
 
 ## 5. Plant Lifecycle
 
@@ -156,7 +160,7 @@ Visual differences between young/adult/old are not finalized.
 
 ## 6. Dragging Plants
 
-A tap opens a blob's page with its stage, age, wetness, birth conditions, family and remaining breeding opportunities. Players can give a friend a name and mark it as a favorite to protect it from sale. Dragging moves a plant without opening its page.
+A tap opens a portrait with a growth meter for the young, wetness droplets, personality, birth conditions, family and remaining breeding opportunities. Tap a relative to follow a branch of the tree. Players can give a friend a name and mark it as a favorite to protect it from sale. A short hold pets a blob. Dragging moves it without opening its page.
 
 Dragging matters because position affects:
 - how much water a plant receives
@@ -169,7 +173,7 @@ Mouse dragging should work during desktop development when practical.
 
 The main screen contains a **Water** button.
 
-The player manually adds water from the top of the jar.
+The player adds water from the top of the jar. Small pour gives a quarter of the usual dose. The top meter tracks the pool. Its label forecasts about how long the current moisture condition will last with no further watering or changes of place or jar. The journal keeps the full forecast available on narrow screens.
 
 Important:
 - plants occupy different positions
@@ -251,7 +255,7 @@ Mutation appearance may include:
 - decoration/headwear
 - accessory/equipment-like visual traits
 
-After the first visitor, natural arrivals have a chance every 90–120 minutes in the current prototype. New arrivals seek open space. A full jar skips opportunities without building up a queue.
+After the two opening visitors, natural arrivals have a chance every 50–70 minutes in the current prototype. New arrivals seek open space. With three or fewer spaces left and at least two potential parents, routine visitors become less likely. A matching natural recipe keeps its usual odds. A full jar skips opportunities without building up a queue.
 
 Exact intervals and probabilities are TBD.
 
@@ -278,7 +282,9 @@ Reproduction:
 - can be influenced by light
 - can be influenced by time/environment
 
-A heart marks each eligible pair, with a ring showing progress. The jar shows the next chance and tapping either parent shows the partner and time remaining. The prototype gives each touching pair a chance once an hour. Moving apart or running out of room clears the progress.
+Young friends exchange brief hearts on contact and show how long they need to grow. Available adults glow as they meet. A lasting heart marks a pair recognized by the simulation. A ring and glowing seed show progress. The jar shows the next chance and tapping a parent shows each partner and time remaining.
+
+In the first garden, the longest uninterrupted eligible contact produces a first child after four minutes if there is room. Only one pair receives this introduction. Other pairs, and later attempts, get a chance once an hour. Moving apart or running out of room clears contact progress. If a parent would become an elder before the next attempt, the journal explains why the pair needs younger adults.
 
 Successful reproduction creates one **young plant**. The child records both parents. A sold parent's page stays available while a descendant in the jar or sanctuary links to it.
 
@@ -390,7 +396,7 @@ Discovered entries show their artwork, name, rarity, description and recipe. An 
 
 ### Welcome and journal
 
-The journal keeps unread arrivals, first discoveries and growth counts for each garden. A return after a break with news opens a welcome page. The featured arrival favors a new variety, then a rare marking. Tap to meet the newcomer or reveal the sparkling arrivals in the jar. Players can revisit the journal without leaving the main screen.
+The journal keeps unread arrivals, first discoveries and growth counts for each garden. A return after a break with news opens a welcome page. The featured arrival favors a new variety, then a rare marking. Tap to meet the newcomer or reveal the sparkling arrivals in the jar. Players can revisit the journal without leaving the main screen. When the jar fills, the recap offers the sanctuary and market and hides the visitor countdown until space opens.
 
 ### Collection goals
 
@@ -399,7 +405,9 @@ The journal keeps unread arrivals, first discoveries and growth counts for each 
 - Collect gold freckles, a glass bead and a peach star. Look for markings on individual blobs and track the set in Notes.
 - Use Photos to capture a clean view and browse the private local album. This needs no device camera, photo-library access, account or online service. Garden sounds can be muted in the Gardens tab.
 
-The collection is a major long-term goal.
+Tap the coin balance or open My journey in Notes to see collection milestones and care rewards. First adulthood, first pet, first photo, first child, a nighttime mutation and a third generation each pay once across both gardens. The special introductory visitor does not count as a night mutation.
+
+Each newly discovered variety earns coins, and the first saved photo of each special variety earns a smaller bonus. A natural visitor or offspring can leave a collectible dewdrop. Each garden holds at most one. Missing a drop carries no penalty. With the current prices and rewards, the starting coins plus first adulthood and Leaf-Cap pay for Window Nook without a sale.
 
 Because mutations are visually distinct, the encyclopedia should reinforce the pleasure of collecting different-looking blob plants.
 
@@ -452,7 +460,7 @@ The Clear Glass Jar favors natural visitors. The Moss-Tinted Jar has more room, 
 
 ### Different Backgrounds / Environments
 
-- Forest is the starting place, with woodland sounds, fireflies and a crescent moon. One daytime pour can lead to Leaf Cap.
+- Forest is the starting place, with woodland sounds, fireflies and a crescent moon. The first invitation works day or night. The ordinary Leaf-Cap recipe calls for daylight and moist conditions.
 - Window Nook dries faster and helps pairs. Try to find Blush here, then pair one with a common friend.
 - Rainforest has lingering moisture and more mutation opportunities. Wet and submerged conditions invite different varieties. The painted rain and its sound are local ambience and never add water by themselves.
 

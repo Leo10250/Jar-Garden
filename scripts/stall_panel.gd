@@ -108,6 +108,12 @@ func open_collection() -> void:
 	open_panel()
 
 
+func open_sales() -> void:
+	_market_page = StallPage.SELL
+	_show_market()
+	open_panel()
+
+
 func close_panel() -> void:
 	_request_close()
 
@@ -281,6 +287,8 @@ func _build_collection_rows() -> void:
 				&"undiscovered_hint_key",
 				tr("PLANT_BASE_COMMON_HINT"),
 			)
+			if _state.welcome_pending and definition.id == _tuning.welcome_variant:
+				poetic_hint = tr("INTRO_RECIPE")
 			_add_card(
 				collection_rows,
 				_make_mystery_preview(definition),
@@ -306,12 +314,12 @@ func _build_buy_rows() -> void:
 		if jar_is_full:
 			action_text = tr("UI_JAR_FULL")
 		elif not can_afford:
-			action_text = tr("UI_NEED_COINS") % definition.young_buy_price
+			action_text = tr("NEED_MORE") % (definition.young_buy_price - _state.coins)
 		_add_card(
 			buy_rows,
 			_make_plant_preview(definition),
 			_localized_content_name(definition),
-			tr("UI_YOUNG_DISCOVERED") % _localized_rarity(definition.rarity),
+			tr("UI_YOUNG_DISCOVERED") % _localized_rarity(definition.rarity) + _price_if_short(definition.young_buy_price),
 			action_text,
 			disabled,
 			_emit_buy_plant.bind(definition.id),
@@ -393,7 +401,7 @@ func _build_jar_rows() -> void:
 			action_text = tr("UI_BUY_PRICE") % definition.price
 		if not is_owned and _state.coins < definition.price:
 			disabled = true
-			action_text = tr("UI_NEED_COINS") % definition.price
+			action_text = tr("NEED_MORE") % (definition.price - _state.coins)
 		if _state.plants.size() > definition.capacity:
 			disabled = true
 			action_text = tr("UI_JAR_FULL")
@@ -404,7 +412,7 @@ func _build_jar_rows() -> void:
 			tr("UI_CAPACITY_DESCRIPTION") % [
 				definition.capacity,
 				_localized_content_description(definition),
-			] + _modifier_summary(definition),
+			] + _modifier_summary(definition) + _price_if_short(definition.price, is_owned),
 			action_text,
 			disabled,
 			_emit_jar_action.bind(definition.id),
@@ -431,7 +439,7 @@ func _build_environment_rows() -> void:
 			action_text = tr("UI_BUY_PRICE") % definition.price
 		if not is_owned and _state.coins < definition.price:
 			disabled = true
-			action_text = tr("UI_NEED_COINS") % definition.price
+			action_text = tr("NEED_MORE") % (definition.price - _state.coins)
 		var preview := _make_swatch_preview(
 			definition.accent_color,
 			tr("UI_PREVIEW_PLACE"),
@@ -451,7 +459,7 @@ func _build_environment_rows() -> void:
 					definition.local_weather_label,
 				),
 				_localized_content_description(definition),
-			] + _modifier_summary(definition),
+			] + _modifier_summary(definition) + _price_if_short(definition.price, is_owned),
 			action_text,
 			disabled,
 			_emit_environment_action.bind(definition.id),
@@ -722,6 +730,12 @@ func _append_focusable_controls(node: Node, controls: Array[Control]) -> void:
 			):
 				controls.append(control)
 		_append_focusable_controls(child, controls)
+
+
+func _price_if_short(price: int, owned: bool = false) -> String:
+	if owned or _state.coins >= price:
+		return ""
+	return "  ·  " + tr("UI_NEED_COINS") % price
 
 
 func _modifier_summary(definition: Resource) -> String:

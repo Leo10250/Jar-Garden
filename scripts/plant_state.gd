@@ -35,6 +35,7 @@ var reproduction_count: int = 0
 var reproduction_limit: int = 3
 
 const NAME_LIMIT: int = 20
+const PERSONALITIES: Array[StringName] = [&"sleepy", &"curious", &"playful", &"shy", &"affectionate"]
 const TRAITS: Array[StringName] = [&"gold_dust", &"dewdrop", &"star"]
 var nickname: String = ""
 var favorite: bool = false
@@ -86,6 +87,12 @@ func get_lifecycle_stage_name(tuning: MvpTuning) -> String:
 			return "Adult"
 		_:
 			return "Old"
+
+
+## Stable across reloads and portraits. Never consume a simulation roll for a pose.
+func personality() -> StringName:
+	var sequence := instance_id.get_slice("_", instance_id.get_slice_count("_") - 1).to_int()
+	return PERSONALITIES[posmod(sequence - 1, PERSONALITIES.size())]
 
 
 func set_nickname(value: String) -> void:

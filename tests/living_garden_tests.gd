@@ -12,8 +12,13 @@ var _failures := 0
 
 func _initialize() -> void:
 	_test_first_visit_and_return()
+	_test_first_pair_and_rewards()
+	_test_shared_care_rewards()
+	_test_crowding_and_care()
+	_test_late_watering_and_forecast()
 	_test_all_recipes_in_both_jars()
 	_test_care_and_hints()
+	_test_next_matching_opportunity()
 	_test_offline_equivalence()
 	_test_favorites_and_lineage()
 	_test_two_gardens_and_migration()
@@ -45,11 +50,12 @@ func _reload(state: GameState) -> GameState:
 
 func _test_first_visit_and_return() -> void:
 	var finds := 0
+	var overnight_room := 0
 	for offset in 32:
-		var start := NOON + offset
+		var start := NOON + offset + (0 if offset % 2 == 0 else 12 * 3600)
 		var state := GameState.create_new(start, TUNING, 0)
 		var due := state.next_spawn_unix_seconds
-		_expect(due - start in range(60, 91), "First arrival falls inside the opening minute and a half.")
+		_expect(due - start in range(50, 71), "First arrival is within 50 to 70 seconds.")
 		GardenSimulator.apply_watering(state, TUNING)
 		_advance(state, due - 1)
 		_expect(state.plants.size() == 5 and state.first_arrival_pending, "Opening cannot fire early.")
@@ -62,11 +68,123 @@ func _test_first_visit_and_return() -> void:
 			_expect(state.discovery_ids == [&"leaf_cap"], "New varieties appear in the return summary.")
 		state.acknowledge_news()
 		_expect(not state.has_news(), "Reading a summary clears only unread events.")
-		_advance(state, start + 3600)
-		_expect(state.plants.size() == 6 and state.grew_up == 1, "An hour leaves room for a pair.")
+		var second := state.next_spawn_unix_seconds
+		_expect(second - due in range(300, 531) and second <= start + 600, "A second visitor arrives by ten minutes.")
+		_expect(state.coins == 32 and state.plants.back().birth_recipe_id == GameState.WELCOME_RECIPE,
+			"The first adult and discovery pay for Window Nook without selling.")
+		state = _reload(state)
+		_advance(state, second)
+		_expect(state.plants.size() == 7 and not state.second_arrival_pending, "Only one accelerated second visit.")
+		_expect(state.next_spawn_unix_seconds - second in range(3000, 4201), "Normal pace resumes.")
 		_advance(state, start + 8 * 3600)
-		_expect(state.plants.size() < 12 and state.grew_old == 0, "An ordinary night leaves room and adults.")
-	_expect(finds > 0 and finds < 32, "Opening discoveries are possible and still a surprise.")
+		_expect(state.grew_old == 0 and state.plants.size() <= 12, "An ordinary night leaves adults within capacity.")
+		if state.plants.size() < 12:
+			overnight_room += 1
+	_expect(overnight_room >= 28, "At least 28 of 32 gardens should have overnight room, got %d." % overnight_room)
+	_expect(finds == 32, "The introductory discovery works by day and night.")
+
+
+func _test_first_pair_and_rewards() -> void:
+	var state := GameState.create_new(NOON, TUNING, 0)
+	state.plants[0].position_normalized = Vector2(0.19, 0.30)
+	state.plants[1].position_normalized = Vector2(0.29, 0.30)
+	state.plants[2].position_normalized = Vector2(0.62, 0.30)
+	state.plants[3].position_normalized = Vector2(0.72, 0.30)
+	_advance(state, NOON + 279)
+	var pairs := GardenSimulator.get_eligible_pairs(state, TUNING, 12, CATALOG)
+	_expect(pairs.size() == 2 and pairs[0].seconds == 240 and pairs[1].seconds == 3600,
+		"Only the longest contact receives the first pair timer.")
+	_expect(state.first_pair_pending and &"family" not in state.journey, "The early pair must wait four minutes.")
+	state = _reload(state)
+	_advance(state, NOON + 280)
+	_expect(not state.first_pair_pending and state.plants.size() == 7 and &"family" in state.journey,
+		"Exactly one child and family reward at the first contact boundary.")
+	_expect(state.plants.back().parent_instance_ids.size() == 2, "The first child keeps its family links.")
+	var coins := state.coins
+	state = _reload(state)
+	_expect(state.earn(&"family", TUNING) == 0 and state.coins == coins, "One payout across reloads.")
+	var legacy := state.to_dict()
+	legacy.schema_version = 5
+	for key in ["journey", "photographed_variant_ids", "first_pair_pending", "welcome_pending", "second_arrival_pending", "met_friend", "moved_friend", "dew_available"]:
+		legacy.erase(key)
+	var restored := GameState.from_dict(legacy, NOON, TUNING, 0)
+	_expect(restored != null and not restored.first_pair_pending and not restored.welcome_pending
+		and restored.reproduction_pair_progress == state.reproduction_pair_progress
+		and restored.rng_state == state.rng_state and restored.coins == coins, "Keep schema 5 timers, wallet and RNG.")
+
+
+func _test_shared_care_rewards() -> void:
+	var state := GameState.create_new(DAY, TUNING, 0)
+	var initial := state.coins
+	var first := state.plants[0]
+	var second := state.plants[1]
+	var child := state.spawn_plant_with_context(
+		&"moonbell", Vector2(0.5, 0.35), DAY, TUNING, PlantState.SOURCE_REPRODUCTION,
+		[first.instance_id, second.instance_id], [first.variant_id, second.variant_id], &"moonbell_moonlit",
+	)
+	var family_coins := TUNING.journey_coins[&"night"] + TUNING.journey_coins[&"family"]
+	_expect(state.coins == initial + TUNING.discovery_coins + family_coins,
+		"The first night mutation is both a new variety and a first child.")
+	state.spawn_plant_with_context(
+		child.variant_id, Vector2(0.3, 0.1), DAY, TUNING, PlantState.SOURCE_REPRODUCTION,
+		[child.instance_id, second.instance_id], [child.variant_id, second.variant_id], &"moonbell_moonlit",
+	)
+	_expect(state.coins == initial + TUNING.discovery_coins + family_coins + TUNING.journey_coins[&"grandchild"],
+		"The third generation pays once, without duplicating a discovery or the first family's reward.")
+	_expect(state.reward_photo(TUNING) == TUNING.journey_coins[&"photo"] + TUNING.photo_variant_coins,
+		"Two friends of one variety grant only one photo bonus.")
+	_expect(state.reward_photo(TUNING) == 0, "A repeat shutter cannot farm coins.")
+	state.discover_variant(&"leaf_cap")
+	_expect(state.unlock_garden(TUNING), "Three varieties unlock the second garden.")
+	var saved := _reload(state)
+	var two := saved.other_garden
+	_expect(not two.welcome_pending and not two.first_pair_pending, "Garden two cannot replay the first discovery or pair.")
+	two.add_plant(&"moonbell", Vector2(0.43, 0.23), DAY, TUNING)
+	var before := saved.coins
+	_expect(two.reward_photo(TUNING) == 0 and two.earn(&"family", TUNING) == 0 and saved.coins == before,
+		"Both rewards stay earned after switching gardens and reloading.")
+	two.add_plant(&"leaf_cap", Vector2(0.65, 0.21), DAY, TUNING)
+	_expect(two.reward_photo(TUNING) == TUNING.photo_variant_coins and saved.coins == before + TUNING.photo_variant_coins,
+		"A newly photographed variety in garden two credits the shared wallet.")
+
+
+func _test_crowding_and_care() -> void:
+	var state := GameState.create_new(NOON, TUNING, 0)
+	_advance(state, NOON + 90)
+	_expect(not GardenSimulator._reserve_family_space(state, TUNING, CATALOG, 12),
+		"An uncrowded jar uses normal odds.")
+	while state.plants.size() < 9:
+		state.add_plant(&"base_common", Vector2(0.2, 0.2), NOON + 90, TUNING)
+	_expect(GardenSimulator._reserve_family_space(state, TUNING, CATALOG, 12),
+		"A crowded dry jar with viable parents leaves space for families.")
+	var elders := _reload(state)
+	for member in elders.plants:
+		member.lifecycle_elapsed_seconds = TUNING.young_duration_seconds + TUNING.adult_duration_seconds
+	_expect(not GardenSimulator._reserve_family_space(elders, TUNING, CATALOG, 12),
+		"A garden of elders gets normal visitor odds.")
+	GardenSimulator.apply_watering(state, TUNING)
+	_expect(not GardenSimulator._reserve_family_space(state, TUNING, CATALOG, 12),
+		"A matching natural recipe keeps its odds in a crowded jar.")
+
+
+func _test_late_watering_and_forecast() -> void:
+	var state := GameState.create_new(NOON, TUNING, 0)
+	_advance(state, NOON + 1200)
+	_expect(state.welcome_pending and state.discovered_variant_ids.size() == 1, "A dry start can still learn discovery.")
+	GardenSimulator.apply_watering(state, TUNING, true)
+	_expect(is_equal_approx(state.water_level, 0.08) and not GardenSimulator.welcome_ready(state, TUNING),
+		"A small pour is a quarter of a stream.")
+	for i in 3:
+		GardenSimulator.apply_watering(state, TUNING, true)
+	var forecast := GardenSimulator.moisture_forecast(state, TUNING, CATALOG)
+	_expect(forecast > 3600 and forecast < 5400, "One pour lasts through an established visitor opportunity.")
+	_advance(state, NOON + 1270)
+	_expect(&"leaf_cap" in state.discovery_ids and not state.welcome_pending, "Later watering still teaches discovery.")
+	state = _reload(state)
+	_advance(state, NOON + 1200 + forecast - 1)
+	_expect(GardenSimulator.get_water_state_label(state, TUNING) == "Moist", "Moist until the forecast.")
+	_advance(state, NOON + 1200 + forecast)
+	_expect(GardenSimulator.get_water_state_label(state, TUNING) == "Dry", "The forecast predicts effective dryness.")
 
 
 func _test_all_recipes_in_both_jars() -> void:
@@ -88,6 +206,11 @@ func _try_recipe(jar: JarDefinition, recipe: PlantMutationRecipe, offset: int) -
 		hour = 17
 	var start := DAY + hour * 3600 + offset
 	var state := GameState.create_new(start, TUNING, 0)
+	# Exercise the regular recipe route independently of any welcome rewards.
+	state.welcome_pending = false
+	state.first_pair_pending = false
+	state.first_arrival_pending = false
+	state.schedule_next_spawn(start, TUNING)
 	state.active_jar_id = jar.id
 	GardenSimulator.settle_environment_change(state, recipe.required_environment_id, start)
 	if not recipe.allows_environmental:
@@ -117,12 +240,12 @@ func _gap(state: GameState, variant: StringName) -> StringName:
 func _test_care_and_hints() -> void:
 	var state := GameState.create_new(NOON, TUNING, 0)
 	_expect(_gap(state, &"blush_color") == &"place", "Clue points to the right habitat.")
-	_expect(_gap(state, &"leaf_cap") == &"settling", "A new place needs exposure.")
+	_expect(_gap(state, &"leaf_cap") == &"pour", "The welcome recipe teaches watering.")
 	_advance(state, NOON + 60)
-	_expect(_gap(state, &"leaf_cap") == &"water", "A settled but dry forest needs a pour.")
+	_expect(_gap(state, &"leaf_cap") == &"pour", "A settled but dry forest needs a pour.")
 	_expect(_gap(state, &"moonbell") == &"pair", "Moonbell needs a pair.")
 	GardenSimulator.apply_watering(state, TUNING)
-	_expect(_gap(state, &"leaf_cap") == &"", "A timely pour makes a real recipe available.")
+	_expect(_gap(state, &"leaf_cap") == &"welcome", "A timely pour makes the introductory visitor available.")
 	_advance(state, NOON + 10 * 3600)
 	var profile := GardenSimulator.get_jar_cultivation_profile(state, TUNING)
 	_expect(profile.light_state == &"night", "A morning start can still make a night recipe.")
@@ -146,6 +269,43 @@ func _test_care_and_hints() -> void:
 	_expect(_gap(state, &"blush_color") == &"full", "A full jar should explain the blocked birth.")
 
 
+func _test_next_matching_opportunity() -> void:
+	for night in [true, false]:
+		var start := DAY if night else NOON
+		var state := GameState.create_new(start, TUNING, 0)
+		var target := &"moonbell" if night else &"blush_color"
+		if not night:
+			GardenSimulator.settle_environment_change(state, &"indoor_window", start)
+		state.next_spawn_unix_seconds = start + 900
+		_advance(state, start + 270)
+		GardenSimulator.apply_watering(state, TUNING)
+		var centers := [Vector2(0.19, 0.30), Vector2(0.29, 0.30), Vector2(0.62, 0.30), Vector2(0.72, 0.30)]
+		for i in centers.size():
+			state.plants[i].position_normalized = centers[i]
+			state.plants[i].wetness = 0.32
+		var pairs := GardenSimulator.get_eligible_pairs(state, TUNING, 12, CATALOG)
+		_expect(pairs.size() == 2, "Two distinct contacts can satisfy a recipe.")
+		state.reproduction_pair_progress[pairs[0].key] = 10.0
+		state.reproduction_pair_progress[pairs[1].key] = 230.0
+		var clue := GardenSimulator.clue_for(state, TUNING, CATALOG, target)
+		_expect(clue.reason == &"" and clue.paired and clue.attempt_in == 10.0,
+			"The later pair is first in line, even when a wild visit also qualifies.")
+		state.next_spawn_unix_seconds = state.last_simulated_unix_seconds + 5
+		clue = GardenSimulator.clue_for(state, TUNING, CATALOG, target)
+		_expect(clue.paired == night and clue.attempt_in == (10.0 if night else 5.0),
+			"Only a qualifying natural recipe can win over the pair.")
+		if night:
+			var oldest := TUNING.young_duration_seconds + TUNING.adult_duration_seconds
+			state.plants[2].lifecycle_elapsed_seconds = oldest - 10.0
+			clue = GardenSimulator.clue_for(state, TUNING, CATALOG, target)
+			_expect(clue.attempt_in == 230.0, "The opening interval goes to a pair able to finish.")
+			state.plants[0].lifecycle_elapsed_seconds = oldest - 40.0
+			_expect(_gap(state, target) == &"time", "No clue can promise a visit after a pair ages out.")
+			state.next_spawn_unix_seconds = state.last_simulated_unix_seconds + 600
+			_advance(state, state.last_simulated_unix_seconds + 300)
+			_expect(state.first_pair_pending and state.plants.size() == 5, "Waiting for elders leaves the invitation available.")
+
+
 func _test_offline_equivalence() -> void:
 	var offline := GameState.create_new(NOON, TUNING, 330)
 	offline.plants[0].position_normalized = Vector2(0.43, 0.32)
@@ -159,6 +319,8 @@ func _test_offline_equivalence() -> void:
 		_advance(foreground, moment)
 	_advance(foreground, end)
 	_expect(offline.rng_state == foreground.rng_state, "Frame rate cannot change future rolls.")
+	_expect(offline.journey == foreground.journey and offline.coins == foreground.coins
+		and offline.dew_available == foreground.dew_available, "Offline rewards match foreground care.")
 	_expect(offline.arrival_ids == foreground.arrival_ids, "Return summaries count the same arrivals.")
 	_expect(offline.discovery_ids == foreground.discovery_ids, "Discovery order must be stable.")
 	_expect(offline.grew_up == foreground.grew_up and offline.grew_old == foreground.grew_old,
@@ -260,7 +422,7 @@ func _test_two_gardens_and_migration() -> void:
 	_expect(saved.rng_state == second.rng_state and saved.other_garden.rng_state == state.rng_state,
 		"Each saved RNG resumes at its own checkpoint.")
 	var first := saved.visit_other_garden()
-	_expect(first.coins == 7 and first.owns_environment(&"indoor_window") and not first.sound_enabled
+	_expect(first.coins == 7 + TUNING.journey_coins[&"adult"] and first.owns_environment(&"indoor_window") and not first.sound_enabled
 		and &"sunpatch" in first.discovered_variant_ids, "Wallet, purchases, settings and collection travel.")
 	_expect(first.decoration == 1 and first.pinned_variant_id == &"moss_cushion" and first.water_level > 0,
 		"Return to the original garden as it was left.")
@@ -271,6 +433,7 @@ func _test_two_gardens_and_migration() -> void:
 func _test_reject_invalid_data() -> void:
 	var state := GameState.create_new(NOON, TUNING, 0)
 	for entry in [
+		{"journey": [12]}, {"photographed_variant_ids": [""]}, {"first_pair_pending": 3}, {"met_friend": "yes"},
 		{"first_arrival_pending": 1}, {"water_memory": {"seconds": 10, "moisture": 15}},
 		{"sanctuary": [state.plants[0].to_dict()]}, {"discovered_trait_ids": ["unknown"]},
 		{"garden_number": 2}, {"other_garden": {"plants": []}}, {"last_simulated_unix_seconds": []},
