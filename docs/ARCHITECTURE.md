@@ -78,7 +78,9 @@ Current responsibilities include:
 - serialization/deserialization,
 - schema migration and structural validation.
 
-Schema 5 stores the current garden at the root. When unlocked, `other_garden` contains only the second set of local fields. The active object holds the only link. `visit_other_garden` transfers ownership, copies scalar preferences and coins, and shares collection and purchase arrays. Each garden has its own spawn schedule, RNG, stable ID prefix and simulation checkpoint. `order_new_discoveries` credits the earliest birth across both gardens, breaking simultaneous ties by stable ID. Version 4 migration preserves existing exposure, RNG and schedules. Older supported versions follow their original migration path. Only a new garden receives an opening guarantee.
+Schema 6 keeps the active garden at the root. The optional `other_garden` holds only its local fields. Each garden has its own spawn and introductory flags, dewdrop, guidance progress, RNG, stable ID prefix and simulation checkpoint. `visit_other_garden` transfers the single owning link and copies the sound preference. Both gardens share a wallet and arrays of purchases, discoveries, completed goals and photographed varieties. An inactive garden can earn a reward during catch-up. `order_new_discoveries` assigns credit to the earliest birth across both gardens, breaking simultaneous ties by stable ID.
+
+Version 5 saves keep their existing visitor schedule, pair progress, RNG and coins. New introductory flags default to false and no rewards are applied retroactively. Version 4 and older supported migrations retain their previous handling of birth context and cultivation history.
 
 `PlantState` owns age, normalized position, wetness, name, favorite flag, marking, reproduction counts, birth and parent context, lifetime and current-place exposure, and recent water history. A retired elder stays in the sanctuary. Sold parent snapshots are retained only along live or retired family lines. They consume neither active capacity nor simulation time.
 
@@ -114,7 +116,7 @@ A long offline advance and equivalent smaller foreground advances should produce
 
 ### Geometry without runtime physics
 
-Visible plant hitboxes are authored through `PlantVisualDefinition`. Reproduction reconstructs equivalent deterministic convex geometry in canonical jar coordinates rather than requiring live `Area2D` physics during offline simulation. The live view projects this geometry into the actual bounds. The same small edge tolerance applies to contact after drag resolution and to the offline solver. `get_eligible_pairs` supplies rings, inspection and clue matching. `refresh_pairs` also drops stale progress when a pair separates or a jar fills.
+Visible plant hitboxes are authored through `PlantVisualDefinition`. Reproduction reconstructs equivalent deterministic convex geometry in canonical jar coordinates rather than requiring live `Area2D` physics during offline simulation. The live view projects this geometry into the actual bounds. The same small edge tolerance applies to contact after drag resolution and to the offline solver. `get_eligible_pairs` supplies each pair's active interval to the event loop, rings, inspection and clues. It assigns the introductory interval to the longest contact that can finish before either parent becomes an elder, breaking ties by stable resident order. Clues compare every matching pair and natural opportunity to show the earliest valid timer. `refresh_pairs` also drops stale progress when a pair separates or a jar fills.
 
 ## `ContentCatalog` — Static Content Registry
 
@@ -139,11 +141,11 @@ Stable IDs matter because save data and recipes refer to them.
 - water and evaporation behavior,
 - day/night boundaries/modifiers,
 - reproduction timing/chance/limits,
-- opening arrival, environmental spawn timing, chance and placement sampling,
+- introductory visits and pairing, environmental spawn timing, crowding and placement sampling,
 - mutation chance, recent care, light classification and rare markings,
 - collection goals for decorations and the second garden,
 - data-driven mutation recipes,
-- initial economy values.
+- initial economy values, journey payouts, discovery, dew and photo rewards.
 
 Do not scatter duplicate balance literals through gameplay code when a tuning seam already exists.
 
@@ -164,7 +166,7 @@ A recipe can constrain:
 - weighted selection between matching recipes,
 - a separate expression chance, which also works for a single eligible recipe.
 
-Natural births use the jar profile. Reproduction averages the two settled parent profiles. `WaterMemory` accumulates exact integrals for the current watering cycle independently of the full history. A pour or place change resets the cycle. Older saves fall back to the recorded history until a new cycle begins. Recent light is calculated over a bounded interval of the current place with the saved timezone bias. No per-second history buffer is needed.
+Natural births use the jar profile. Reproduction averages the two settled parent profiles. `WaterMemory` accumulates exact integrals for the current watering cycle independently of the full history. A pour or place change resets the cycle. Older saves fall back to the recorded history until a new cycle begins. Recent light is calculated over a bounded interval of the current place with the saved timezone bias. `moisture_forecast` searches for the next drier label using the same evaporation rate and integrated water history without advancing the clock or RNG. `_matching_recipes` supplies both regular mutation selection and the exception to the crowding penalty. The introductory Forest visit records a separate `first_dew` birth recipe.
 
 `recipe_gap` is shared by selection and `clue_for`. It reports the next unmet requirement. A matching clue has no side effects and consumes no RNG.
 
@@ -198,12 +200,12 @@ Responsibilities include:
 - lifecycle scale/motion presentation,
 - wetness presentation,
 - authored convex hitbox creation,
-- mouse/touch tap and drag separation, with the original center retained until initial layout,
+- mouse/touch tap, hold and drag separation, with the original center retained until initial layout,
 - drag collision resolution,
 - contact squeeze/tilt/rebound feedback,
 - exposing stable collision geometry.
 
-`plant_face.gdshader` animates authored facial landmarks and masks locked collection portraits. `PlantAccents` paints the markings, sleep bubbles, favorites, water reactions and glints. Each plant's phase derives from its ID, independent of gameplay RNG.
+`plant_face.gdshader` animates authored facial landmarks and masks locked collection portraits. `PlantAccents` paints the markings, sleep bubbles, favorites, water reactions and glints. Each plant's phase and personality derive from its ID, independent of gameplay RNG. The visual scale of a friend in a sparse jar can increase while contact geometry and saved positions remain stable.
 
 Visual-only animation must not mutate persisted plant positions.
 
@@ -238,9 +240,9 @@ Preserve the existing public signals when changing stall presentation unless an 
 
 ## Journal, jar and photography
 
-- `GardenJournal` renders return notes, live clue text, family links and names, garden rewards, the sanctuary and paginated photos. It emits requests to the main controller. The journal reuses `PlantView` for portraits.
-- `JarDetails` draws the simulator's eligible pairs and progress, jar trim, decorations and miniature jar previews in the stall.
-- `GardenAlbum` captures a rendered viewport after hiding UI for one frame. It owns local PNG storage and enumeration in the save's sibling `_photos` directory. Each save path has its own album. Both gardens in one save use it.
+- `GardenJournal` renders return notes, live clues and forecasts, tappable family trees, names, the journey, garden rewards, the sanctuary and paginated photos. It emits requests to the main controller. The journal reuses `PlantView` for portraits.
+- `JarDetails` draws pollen, visitor sparkles, pair hearts and seeds, jar trim and miniature previews for the stall and journal.
+- `GardenAlbum` captures a rendered viewport after hiding UI for one frame. It owns local PNG storage and enumeration in the save's sibling `_photos` directory. Each save path has its own album. Both gardens in one save use it. The controller calls `GameState.reward_photo` only after a successful save.
 
 ## Water Presentation
 
@@ -283,9 +285,9 @@ Responsive behavior is covered at multiple portrait viewport sizes and with enla
 
 The Web preset in `export_presets.cfg` exports the same main scene and resources with a single-threaded WebAssembly template. Web settings in `project.godot` select Compatibility rendering and streamed audio. The native targets keep their existing defaults.
 
-`web/shell.html` owns the responsive portrait canvas, desktop help and fullscreen controls, and English and Simplified Chinese startup messages. `main.gd` connects browser tab visibility to the same checkpoint and catch-up code used for mobile pause and resume. `LocalSave` and the photo album continue using `user://`, backed by IndexedDB in the browser.
+`web/shell.html` owns the responsive portrait canvas, desktop help, fullscreen controls and optional side panels. The shell reads localized timers, the pinned clue and ordered catalog entries from `main.gd` through `JavaScriptBridge`. The game never passes raw saves or nicknames to the side panels. The panels never calculate game progress. The book toggle, fullscreen and narrow layouts hide the panels. `main.gd` connects browser tab visibility to the same checkpoint and catch-up code used for mobile pause and resume. `LocalSave` and the photo album continue using `user://`, backed by IndexedDB in the browser.
 
-After canonical validation, `tools/export_web.sh` prepares the game and its page assets. `tools/test_web.cjs` runs the exported game under its project URL prefix in isolated Chrome contexts. It verifies portrait sizing and checks the persisted water level after two pours separated by a reload. Playwright is only a test dependency.
+After canonical validation, `tools/export_web.sh` prepares the game and its page assets. `tools/test_web.cjs` runs the exported game under its project URL prefix in isolated Chrome contexts. It verifies portrait sizing, desktop panels, mobile visibility and the persisted water level after two pours separated by a reload. It then advances the isolated page clock to check the first discovery and reward. Playwright is only a test dependency.
 
 Windows editor imports run serially because Godot 4.7.1 intermittently crashed on clean parallel imports. This setting only affects asset preparation.
 
@@ -302,7 +304,7 @@ Canonical suites currently include:
 - `tests/living_garden_tests.gd` — opening pacing, shipped recipe reachability, recent care, migration, family, shared unlocks and offline equivalence.
 - `tests/plant_visual_tests.gd` — layered/fallback visuals, hitbox/input geometry, drag collision, contact animation.
 - `tests/main_integration_tests.gd` — real main-scene flows, economy/customization, save/restart, safety/catch-up behavior.
-- `tests/journal_integration_tests.gd` — touch pairing, return and family navigation, protected sales, camera bounds, album, two-garden restart and discovery order.
+- `tests/journal_integration_tests.gd` — first-visit guidance, petting, touch pairing, journey rewards, return and family navigation, protected sales, camera bounds, album, two-garden restart and discovery order.
 - `tests/main_visual_tests.gd` — responsive main UI, safe areas, art binding, localization, water presentation.
 - `tests/stall_ui_tests.gd` — stall navigation, cards, responsiveness, accessibility sizing, public signals.
 

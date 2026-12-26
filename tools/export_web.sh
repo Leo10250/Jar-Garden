@@ -19,6 +19,6 @@ for file in index.html index.js index.wasm index.pck; do
   test -s "$out/$file" || { echo "Missing web export: $file" >&2; exit 1; }
 done
 
-# The page loads before the game pack is available.
-cp assets/environments/forest/{front,thumbnail}.png assets/plants/leaf_cap.png "$out/"
+# The desktop field book and loading screen use the same art as the jar.
+cp assets/environments/forest/{front,thumbnail}.png assets/plants/*.png "$out/"
 cp assets/fonts/{Nunito-Bold.ttf,OFL.txt,NotoSansSC-OFL.txt} "$out/"

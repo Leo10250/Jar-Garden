@@ -59,7 +59,7 @@ func _test_layout_at_size(viewport_size: Vector2i) -> void:
 	var viewport_rect := Rect2(Vector2.ZERO, Vector2(viewport_size))
 	var safe_area := main.get_node("SafeArea") as SafeAreaContainer
 	var game_area := main.get_node("SafeArea/GameArea") as VBoxContainer
-	var status_bar := main.get_node("SafeArea/GameArea/StatusBar") as GridContainer
+	var status_bar := main.get_node("SafeArea/GameArea/StatusBar") as VBoxContainer
 	var jar_slot := main.get_node("SafeArea/GameArea/JarSlot") as AspectRatioContainer
 	var jar := main.get_node("SafeArea/GameArea/JarSlot/Jar") as Control
 	var plant_bounds := main.get_node("SafeArea/GameArea/JarSlot/Jar/PlantBounds") as Control
@@ -113,7 +113,7 @@ func _test_layout_at_size(viewport_size: Vector2i) -> void:
 	)
 
 	for node_name in ["CoinsLabel", "WaterLabel", "LightLabel", "CapacityLabel"]:
-		var chip := status_bar.get_node(node_name) as Button
+		var chip := status_bar.find_child(node_name, true, false) as Button
 		_expect(_contains_rect(status_rect, chip.get_global_rect()), "%s %s stays inside the HUD grid." % [size_label, node_name])
 		_expect(chip.size.y >= TOUCH_TARGET_MINIMUM, "%s %s has at least a 48dp visible target." % [size_label, node_name])
 		_expect(chip.get_combined_minimum_size().y >= TOUCH_TARGET_MINIMUM, "%s %s declares a 48dp minimum." % [size_label, node_name])
@@ -174,11 +174,17 @@ func _test_scaled_text_main_layout() -> void:
 
 	var game_area := main.get_node("SafeArea/GameArea") as VBoxContainer
 	_scale_ui_text(game_area, 1.40)
+	var state: GameState = main.get("game_state")
+	state.dew_available = true
+	state.pinned_variant_id = &"tiny_gardener"
+	for i in 3:
+		GardenSimulator.apply_watering(state, main.get("tuning"))
+	main.call("_update_hud")
 	await process_frame
 	await process_frame
 	await process_frame
 
-	var status_bar := main.get_node("SafeArea/GameArea/StatusBar") as GridContainer
+	var status_bar := main.get_node("SafeArea/GameArea/StatusBar") as VBoxContainer
 	var jar_slot := main.get_node("SafeArea/GameArea/JarSlot") as AspectRatioContainer
 	var bottom_bar := main.get_node("SafeArea/GameArea/BottomBar") as HBoxContainer
 	var game_rect := game_area.get_global_rect()
@@ -199,7 +205,7 @@ func _test_scaled_text_main_layout() -> void:
 	)
 	_expect(
 		status_bar.get_combined_minimum_size().x <= status_bar.size.x + LAYOUT_EPSILON,
-		"The enlarged two-column HUD does not require horizontal overflow.",
+		"The enlarged two-row HUD does not require horizontal overflow.",
 	)
 	_expect(
 		bottom_bar.get_combined_minimum_size().x <= bottom_bar.size.x + LAYOUT_EPSILON,
@@ -207,10 +213,13 @@ func _test_scaled_text_main_layout() -> void:
 	)
 
 	for path in [
-		"SafeArea/GameArea/StatusBar/CoinsLabel",
-		"SafeArea/GameArea/StatusBar/WaterLabel",
-		"SafeArea/GameArea/StatusBar/LightLabel",
-		"SafeArea/GameArea/StatusBar/CapacityLabel",
+		"%CoinsLabel",
+		"%WaterLabel",
+		"%Sip",
+		"%Dew",
+		"%Pinned",
+		"%LightLabel",
+		"%CapacityLabel",
 		"SafeArea/GameArea/BottomBar/WaterButton",
 		"SafeArea/GameArea/BottomBar/StallButton",
 	]:

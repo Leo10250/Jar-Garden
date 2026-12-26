@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=39 format=3]
+[gd_resource type="Theme" load_steps=42 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-Regular.ttf" id="1_font_regular"]
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="2_font_semibold"]
@@ -364,6 +364,22 @@ corner_radius_top_right = 12
 corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
+[sub_resource type="StyleBoxEmpty" id="EmptyStat"]
+
+[sub_resource type="StyleBoxFlat" id="MeterTrack"]
+bg_color = Color(0.77, 0.84, 0.75, 0.7)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
+[sub_resource type="StyleBoxFlat" id="MeterFill"]
+bg_color = Color(0.20, 0.62, 0.70, 1.0)
+corner_radius_top_left = 7
+corner_radius_top_right = 7
+corner_radius_bottom_right = 7
+corner_radius_bottom_left = 7
+
 [resource]
 default_font = SubResource("Font_regular")
 default_font_size = 18
@@ -385,16 +401,17 @@ GuideButton/base_type = &"Button"
 GuideButton/styles/normal = SubResource("StyleBox_hud_chip")
 GuideButton/styles/hover = SubResource("StyleBox_hud_chip")
 GuideButton/styles/pressed = SubResource("StyleBox_action_pressed")
+GuideButton/styles/disabled = SubResource("StyleBox_hud_chip")
 GuideButton/styles/focus = SubResource("StyleBox_segment_focus")
 GuideButton/fonts/font = SubResource("Font_semibold")
-GuideButton/font_sizes/font_size = 19
+GuideButton/font_sizes/font_size = 22
 JournalTitle/base_type = &"Label"
 JournalTitle/fonts/font = SubResource("Font_bold")
-JournalTitle/font_sizes/font_size = 24
+JournalTitle/font_sizes/font_size = 27
 JournalTitle/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 JournalBody/base_type = &"Label"
 JournalBody/fonts/font = SubResource("Font_semibold")
-JournalBody/font_sizes/font_size = 19
+JournalBody/font_sizes/font_size = 22
 JournalBody/colors/font_color = Color(0.226, 0.352, 0.279, 1)
 Label/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 Button/colors/font_color = Color(0.086, 0.227, 0.176, 1)
@@ -437,7 +454,7 @@ StallActionButton/colors/font_color = Color(0.059, 0.18, 0.137, 1)
 StallActionButton/colors/font_hover_color = Color(0.043, 0.153, 0.184, 1)
 StallActionButton/colors/font_pressed_color = Color(1, 0.984, 0.941, 1)
 StallActionButton/colors/font_disabled_color = Color(0.365, 0.412, 0.357, 1)
-StallActionButton/font_sizes/font_size = 18
+StallActionButton/font_sizes/font_size = 21
 StallActionButton/styles/normal = SubResource("StyleBox_action_normal")
 StallActionButton/styles/hover = SubResource("StyleBox_action_hover")
 StallActionButton/styles/pressed = SubResource("StyleBox_action_pressed")
@@ -454,15 +471,32 @@ CoralButton/styles/pressed = SubResource("StyleBox_close_pressed")
 CoralButton/styles/focus = SubResource("StyleBox_segment_focus")
 PreviewFrame/base_type = &"PanelContainer"
 PreviewFrame/styles/panel = SubResource("StyleBox_preview")
+CareMeter/base_type = &"ProgressBar"
+CareMeter/styles/background = SubResource("MeterTrack")
+CareMeter/styles/fill = SubResource("MeterFill")
+HudBand/base_type = &"PanelContainer"
+HudBand/styles/panel = SubResource("StyleBox_hud_chip")
+HudStat/base_type = &"Button"
+HudStat/fonts/font = SubResource("Font_bold")
+HudStat/font_sizes/font_size = 21
+HudStat/colors/font_color = Color(0.086, 0.227, 0.176, 1)
+HudStat/styles/normal = SubResource("EmptyStat")
+HudStat/styles/focus = SubResource("StyleBox_segment_focus")
+HudStat/styles/hover = SubResource("EmptyStat")
+HudStat/styles/pressed = SubResource("EmptyStat")
+HudStat/styles/disabled = SubResource("EmptyStat")
+HudStat/colors/font_hover_color = Color(0.055, 0.38, 0.32, 1)
+HudStat/colors/font_pressed_color = Color(0.12, 0.46, 0.38, 1)
 HudChip/base_type = &"Button"
 HudChip/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 HudChip/colors/font_hover_color = Color(0.086, 0.227, 0.176, 1)
 HudChip/colors/font_pressed_color = Color(0.086, 0.227, 0.176, 1)
 HudChip/fonts/font = SubResource("Font_semibold")
-HudChip/font_sizes/font_size = 18
+HudChip/font_sizes/font_size = 21
 HudChip/styles/normal = SubResource("StyleBox_hud_chip")
 HudChip/styles/hover = SubResource("StyleBox_hud_chip")
 HudChip/styles/pressed = SubResource("StyleBox_hud_chip")
+HudChip/styles/disabled = SubResource("StyleBox_hud_chip")
 HudChip/styles/focus = SubResource("StyleBox_segment_focus")
 WaterDockButton/base_type = &"Button"
 WaterDockButton/colors/font_color = Color(0.043, 0.18, 0.208, 1)
@@ -507,10 +541,10 @@ StallSummaryLabel/font_sizes/font_size = 17
 StallCardTitle/base_type = &"Label"
 StallCardTitle/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 StallCardTitle/fonts/font = SubResource("Font_bold")
-StallCardTitle/font_sizes/font_size = 21
+StallCardTitle/font_sizes/font_size = 24
 StallCardSubtitle/base_type = &"Label"
 StallCardSubtitle/colors/font_color = Color(0.263, 0.388, 0.318, 1)
-StallCardSubtitle/font_sizes/font_size = 16
+StallCardSubtitle/font_sizes/font_size = 21
 StallEmptyLabel/base_type = &"Label"
 StallEmptyLabel/colors/font_color = Color(0.263, 0.388, 0.318, 1)
 StallEmptyLabel/font_sizes/font_size = 19

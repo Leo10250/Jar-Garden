@@ -2,7 +2,8 @@ class_name GameState
 extends RefCounted
 
 
-const SCHEMA_VERSION: int = 5
+const SCHEMA_VERSION: int = 6
+const WELCOME_RECIPE := &"first_dew"
 const DEFAULT_JAR_ID: StringName = &"default_glass"
 const DEFAULT_ENVIRONMENT_ID: StringName = &"forest"
 const MINIMUM_RECOVERY_PLANTS: int = 2
@@ -10,11 +11,11 @@ const USE_SYSTEM_TIMEZONE_BIAS: int = 2147483647
 const MIN_TIMEZONE_BIAS_MINUTES: int = -1440
 const MAX_TIMEZONE_BIAS_MINUTES: int = 1440
 const INITIAL_PLANT_CENTERS: Array[Vector2] = [
-	Vector2(0.16, 0.52),
-	Vector2(0.43, 0.66),
-	Vector2(0.75, 0.51),
-	Vector2(0.30, 0.81),
-	Vector2(0.64, 0.80),
+	Vector2(0.19, 0.32),
+	Vector2(0.46, 0.52),
+	Vector2(0.77, 0.34),
+	Vector2(0.26, 0.78),
+	Vector2(0.68, 0.76),
 ]
 const RECOVERY_PLANT_CENTERS: Array[Vector2] = [
 	Vector2(0.34, 0.76),
@@ -30,7 +31,14 @@ var next_plant_sequence: int = 1
 var rng_state: int = 1
 var plants: Array[PlantState] = []
 var water_level: float = 0.0
-var coins: int = 0
+## Inactive gardens can earn coins during catch-up. Both slots must see them
+## before a purchase, a switch or a save, even if discoveries are reordered.
+var _wallet := {"coins": 0}
+var coins: int:
+	get: return _wallet.coins
+	set(value): _wallet.coins = value
+var journey: Array[StringName] = []
+var photographed_variant_ids: Array[StringName] = []
 var discovered_variant_ids: Array[StringName] = []
 var active_jar_id: StringName = DEFAULT_JAR_ID
 var owned_jar_ids: Array[StringName] = [DEFAULT_JAR_ID]
@@ -39,6 +47,12 @@ var owned_environment_ids: Array[StringName] = [DEFAULT_ENVIRONMENT_ID]
 var next_spawn_unix_seconds: int = 0
 var reproduction_pair_progress: Dictionary = {}
 var first_arrival_pending: bool = false
+var second_arrival_pending := false
+var welcome_pending := false
+var first_pair_pending := false
+var met_friend := false
+var moved_friend := false
+var dew_available := false
 var water_memory := WaterMemory.new()
 var decoration: int = 0
 var pinned_variant_id: StringName = &""
@@ -93,6 +107,8 @@ static func create_new(
 		)
 	state.discover_variant(PlantState.BASE_VARIANT_ID)
 	state.first_arrival_pending = effective_tuning.first_arrival_min_seconds > 0
+	state.welcome_pending = slot == 1 and state.first_arrival_pending and effective_tuning.welcome_variant != &""
+	state.first_pair_pending = slot == 1 and effective_tuning.welcome_pair_seconds > 0
 	if state.first_arrival_pending:
 		state.next_spawn_unix_seconds = now_unix_seconds + state.roll_int_range(
 			effective_tuning.first_arrival_min_seconds,
@@ -165,12 +181,25 @@ func spawn_plant_with_context(
 	)
 	plants.append(plant)
 	var discovered := discover_variant(variant_id)
+	if welcome_pending and variant_id == tuning.welcome_variant:
+		welcome_pending = false
 	if source != PlantState.SOURCE_INITIAL:
 		plant.water_memory.begin()
 	if source in [PlantState.SOURCE_ENVIRONMENTAL, PlantState.SOURCE_REPRODUCTION]:
 		arrival_ids.append(plant.instance_id)
+		dew_available = true
 		if discovered:
 			discovery_ids.append(variant_id)
+			coins += tuning.discovery_coins
+		if recipe_id != &"" and recipe_id != WELCOME_RECIPE and plant.birth_light_state == PlantState.LIGHT_NIGHT:
+			earn(&"night", tuning)
+		if source == PlantState.SOURCE_REPRODUCTION:
+			earn(&"family", tuning)
+			for parent_id in parent_instance_ids:
+				var parent := find_relative(parent_id)
+				if parent != null and not parent.parent_instance_ids.is_empty():
+					earn(&"grandchild", tuning)
+					break
 		if tuning.rare_trait_chance > 0.0 and roll_float() < tuning.rare_trait_chance:
 			plant.trait_id = PlantState.TRAITS[roll_int_range(0, PlantState.TRAITS.size() - 1)]
 			if plant.trait_id not in discovered_trait_ids:
@@ -244,6 +273,29 @@ func acknowledge_news() -> void:
 	discovery_ids.clear()
 
 
+func earn(goal: StringName, tuning: MvpTuning) -> int:
+	if goal in journey or not tuning.journey_coins.has(goal):
+		return 0
+	journey.append(goal)
+	journey.sort()
+	var amount := maxi(tuning.journey_coins[goal], 0)
+	coins += amount
+	return amount
+
+
+## Only a successfully saved photo counts. A full-jar picture can include
+## multiple new varieties, but duplicates and repeat photos pay nothing extra.
+func reward_photo(tuning: MvpTuning) -> int:
+	var amount := earn(&"photo", tuning)
+	for plant in plants:
+		if plant.variant_id == PlantState.BASE_VARIANT_ID or plant.variant_id in photographed_variant_ids:
+			continue
+		photographed_variant_ids.append(plant.variant_id)
+		coins += tuning.photo_variant_coins
+		amount += tuning.photo_variant_coins
+	return amount
+
+
 func unlock_garden(tuning: MvpTuning) -> bool:
 	if other_garden != null or discovered_variant_ids.size() < tuning.second_garden_discoveries:
 		return false
@@ -257,7 +309,9 @@ func _share_collection(target: GameState) -> void:
 	target.discovered_trait_ids = discovered_trait_ids
 	target.owned_jar_ids = owned_jar_ids
 	target.owned_environment_ids = owned_environment_ids
-	target.coins = coins
+	target._wallet = _wallet
+	target.journey = journey
+	target.photographed_variant_ids = photographed_variant_ids
 	target.sound_enabled = sound_enabled
 
 
@@ -414,6 +468,12 @@ func roll_int_range(minimum: int, maximum: int) -> int:
 
 
 func schedule_next_spawn(from_unix_seconds: int, tuning: MvpTuning) -> void:
+	if second_arrival_pending and tuning.second_arrival_min_seconds > 0:
+		next_spawn_unix_seconds = from_unix_seconds + roll_int_range(
+			tuning.second_arrival_min_seconds,
+			maxi(tuning.second_arrival_min_seconds, tuning.second_arrival_max_seconds),
+		)
+		return
 	var delay := roll_float_range(
 		minf(tuning.spawn_interval_min_seconds, tuning.spawn_interval_max_seconds),
 		maxf(tuning.spawn_interval_min_seconds, tuning.spawn_interval_max_seconds),
@@ -426,6 +486,8 @@ func to_dict() -> Dictionary:
 	data.merge({
 		"schema_version": SCHEMA_VERSION,
 		"coins": coins,
+		"journey": _string_names_to_strings(journey),
+		"photographed_variant_ids": _string_names_to_strings(photographed_variant_ids),
 		"sound_enabled": sound_enabled,
 		"discovered_variant_ids": _string_names_to_strings(discovered_variant_ids),
 		"discovered_trait_ids": _string_names_to_strings(discovered_trait_ids),
@@ -441,6 +503,12 @@ func _garden_data() -> Dictionary:
 	return {
 		"garden_number": garden_number,
 		"first_arrival_pending": first_arrival_pending,
+		"second_arrival_pending": second_arrival_pending,
+		"first_pair_pending": first_pair_pending,
+		"welcome_pending": welcome_pending,
+		"met_friend": met_friend,
+		"moved_friend": moved_friend,
+		"dew_available": dew_available,
 		"water_memory": water_memory.to_dict(),
 		"decoration": decoration,
 		"pinned_variant_id": String(pinned_variant_id),
@@ -497,6 +565,11 @@ static func from_dict(
 	var state := _read_garden(migrated_data, fallback_now_unix_seconds, effective_tuning, resolved_timezone_bias)
 	if state == null:
 		return null
+	for key in ["journey", "photographed_variant_ids"]:
+		if not _is_string_array(migrated_data.get(key, [])):
+			return null
+	state.journey.assign(_parse_string_name_array(migrated_data.get("journey", [])))
+	state.photographed_variant_ids.assign(_parse_string_name_array(migrated_data.get("photographed_variant_ids", [])))
 	if migrated_data.has("other_garden"):
 		var second: Variant = migrated_data.other_garden
 		if (not second is Dictionary or second.has("other_garden")
@@ -681,6 +754,10 @@ func _read_journal(data: Dictionary) -> bool:
 	):
 		return false
 	first_arrival_pending = data.get("first_arrival_pending", false)
+	for key in ["second_arrival_pending", "welcome_pending", "first_pair_pending", "met_friend", "moved_friend", "dew_available"]:
+		if not data.get(key, false) is bool:
+			return false
+		set(key, data.get(key, false))
 	sound_enabled = data.get("sound_enabled", true)
 	pinned_variant_id = StringName(data.get("pinned_variant_id", ""))
 	for key in ["arrival_ids", "discovery_ids", "discovered_trait_ids"]:
@@ -710,6 +787,12 @@ static func _migrate_to_current_schema(
 	var schema_version := int(data.get("schema_version", 0))
 	if schema_version == SCHEMA_VERSION:
 		return data.duplicate(true)
+	# Pre-journey saves retain their next event and actual pair seconds.
+	# Missing introductory flags default to false in both slots.
+	if schema_version == 5:
+		var upgraded := data.duplicate(true)
+		upgraded["schema_version"] = SCHEMA_VERSION
+		return upgraded
 	# Preserve v4 birth context and exact cultivation totals. New journal
 	# fields use conservative defaults and never replay the opening arrival.
 	if schema_version == 4:

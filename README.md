@@ -4,7 +4,9 @@
 
 Jar Garden is a relaxing 2D mobile collection/nurturing game built with Godot 4.7.x and GDScript. Players care for cute blob-like plant creatures in a glass jar, then observe growth, reproduction, environmental spawning, mutation, discovery, and collection over real elapsed time.
 
-Open the game on a phone or desktop with WebGL 2 enabled. Tap **Water** to start, then drag two grown blobs together and look for a heart. The garden keeps growing while you’re away.
+Open the game on a phone or desktop with WebGL 2 enabled. Start with **Water** in the Forest and watch for sparkles. Tap a blob to meet it, hold to pet it, or drag two adults together until a heart appears. Leave them close and check the journal for their family tree.
+
+Tap the coins to see goals and rewards. You can afford your first new place by growing and discovering friends. The garden keeps growing while you’re away. On wide screens the book button hides or shows the side notes.
 
 Your garden and photos stay in this browser on this device. Clearing site data or closing a private session can erase them.
 

@@ -25,10 +25,16 @@ const BACK_REPEAT_MS := 120
 @onready var water_level_visual: ColorRect = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterLevel
 @onready var water_foreground_visual: ColorRect = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterForeground
 @onready var water_effects: WaterEffects = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterEffects
-@onready var coins_label: Button = $SafeArea/GameArea/StatusBar/CoinsLabel
-@onready var water_label: Button = $SafeArea/GameArea/StatusBar/WaterLabel
-@onready var light_label: Button = $SafeArea/GameArea/StatusBar/LightLabel
-@onready var capacity_label: Button = $SafeArea/GameArea/StatusBar/CapacityLabel
+@onready var tracking: HBoxContainer = %Tracking
+@onready var pinned: Button = %Pinned
+@onready var paired: Button = %Paired
+@onready var meter: ProgressBar = %WaterMeter
+@onready var sip_button: Button = %Sip
+@onready var dew_button: Button = %Dew
+@onready var coins_label: Button = %CoinsLabel
+@onready var water_label: Button = %WaterLabel
+@onready var light_label: Button = %LightLabel
+@onready var capacity_label: Button = %CapacityLabel
 @onready var sky: ColorRect = $ForestBackdrop/Sky
 @onready var mist: ColorRect = $ForestBackdrop/Mist
 @onready var background_far: TextureRect = $ForestBackdrop/FarLayer
@@ -59,7 +65,11 @@ var _away_seconds := 0
 var _guide_shows_other_garden := false
 var _paused_at: int = 0
 var _tab_listener: JavaScriptObject
+var _browser_book: JavaScriptObject
 var _last_back_ms := -BACK_REPEAT_MS
+var _pair_keys: Array[String] = []
+var _pair_member := ""
+var _next_play_ms := 0
 var _spotlight: Array[String] = []
 var _spotlight_until := 0
 var _water_button_was_disabled: bool = false
@@ -72,6 +82,16 @@ func _ready() -> void:
 	simulation_timer.timeout.connect(_on_simulation_timer_timeout)
 	autosave_timer.timeout.connect(_on_autosave_timer_timeout)
 	water_button.pressed.connect(_on_water_button_pressed)
+	sip_button.pressed.connect(_on_water_button_pressed.bind(true))
+	dew_button.pressed.connect(_collect_dew)
+	coins_label.pressed.connect(_open_journey)
+	water_label.pressed.connect(_open_journal)
+	water_label.resized.connect(_fit_care_labels)
+	pinned.resized.connect(_fit_care_labels)
+	light_label.pressed.connect(_open_gardens)
+	capacity_label.pressed.connect(_open_journal)
+	pinned.pressed.connect(_open_journal)
+	paired.pressed.connect(_inspect_pair)
 	stall_button.pressed.connect(_on_stall_button_pressed)
 	stall_panel.buy_plant_requested.connect(_on_buy_plant_requested)
 	stall_panel.sell_plant_requested.connect(_on_sell_plant_requested)
@@ -85,7 +105,8 @@ func _ready() -> void:
 	guide.pressed.connect(_open_guide)
 	journal.visibility_changed.connect(_on_stall_panel_visibility_changed)
 	journal.dismissed.connect(_on_journal_closed)
-	journal.collection_requested.connect(_open_collection)
+	journal.collection_requested.connect(_open_stall_from_journal)
+	journal.market_requested.connect(_open_stall_from_journal.bind(true))
 	journal.news_read.connect(_on_news_read)
 	journal.nickname_requested.connect(_on_nickname_requested)
 	journal.favorite_requested.connect(_on_favorite_requested)
@@ -93,7 +114,7 @@ func _ready() -> void:
 	journal.switch_requested.connect(_on_switch_requested)
 	journal.decoration_requested.connect(_on_decoration_requested)
 	journal.sound_requested.connect(_on_sound_requested)
-	journal.unpin_requested.connect(_on_clue_requested.bind(&""))
+	journal.clue_requested.connect(_on_clue_requested)
 	journal.camera_requested.connect(_set_photo_mode.bind(true))
 	camera.visibility_changed.connect(_on_stall_panel_visibility_changed)
 	camera.exit_requested.connect(_set_photo_mode.bind(false))
@@ -109,6 +130,8 @@ func _ready() -> void:
 	autosave_timer.wait_time = tuning.autosave_interval_seconds
 	_initialize_game()
 	if OS.has_feature("web"):
+		_browser_book = JavaScriptBridge.get_interface("gardenBook")
+		_update_browser_book()
 		# A hidden tab can stop receiving frames without a native pause notification.
 		_tab_listener = JavaScriptBridge.create_callback(_on_tab_visibility_changed)
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _tab_listener)
@@ -240,6 +263,8 @@ func _sync_plant_views() -> void:
 			plant_view.name = plant_state.instance_id
 			plant_view.fit_garden(tuning.reproduction_canonical_plant_bounds_size)
 			plant_view.inspected.connect(_on_inspected)
+			plant_view.petted.connect(_on_petted)
+			plant_view.friend_touch.connect(_on_friend_touch)
 			plant_view.drag_finished.connect(_on_plant_drag_finished)
 			plant_view.position_canonicalized.connect(_on_plant_position_canonicalized)
 			plant_view.bind_plant(plant_state.instance_id, plant_state.position_normalized)
@@ -264,6 +289,7 @@ func _on_plant_drag_finished(instance_id: String, normalized_center: Vector2) ->
 		_show_toast(tr("TOAST_CATCHING_UP"))
 		return
 	plant_state.position_normalized = normalized_center.clamp(Vector2.ZERO, Vector2.ONE)
+	game_state.moved_friend = true
 	_update_hud()
 	_save_game()
 
@@ -288,20 +314,20 @@ func _on_simulation_timer_timeout() -> void:
 	_advance_to_now()
 
 
-func _on_water_button_pressed() -> void:
+func _on_water_button_pressed(small: bool = false) -> void:
 	if not _saving_enabled or _background_actions_suspended:
 		return
 	if not _advance_to_now():
 		_show_toast(tr("TOAST_CATCHING_UP"))
 		return
-	GardenSimulator.apply_watering(game_state, tuning)
+	GardenSimulator.apply_watering(game_state, tuning, small)
 	_sync_plant_views()
 	_update_hud()
 	for view: PlantView in _plant_views.values():
 		view.react_to_water()
 	water_effects.play_pour()
 	sounds.cue(GardenAudio.POUR)
-	_show_toast(tr("TOAST_WATERED"))
+	_show_toast(tr("CARE_SMALL" if small else "TOAST_WATERED"))
 	_save_game()
 
 
@@ -474,6 +500,8 @@ func _advance_to_now(excluded_position_instance_ids: Array[String] = []) -> bool
 	_stall_state_changed_during_last_advance = false
 	_sync_positions_from_views(excluded_position_instance_ids)
 	var previous_count := game_state.plants.size()
+	var previous_coins := game_state.coins
+	var previous_grown := game_state.grew_up
 	var previous_discoveries := game_state.discovery_ids.duplicate()
 	var was_caught_up := _simulation_caught_up
 	_simulation_caught_up = _advance_simulation_to(int(Time.get_unix_time_from_system()))
@@ -482,13 +510,28 @@ func _advance_to_now(excluded_position_instance_ids: Array[String] = []) -> bool
 		_canonicalize_views_after_catch_up()
 	_update_hud()
 	_maybe_welcome()
-	if not camera.visible:
+	if game_state.plants.size() > previous_count:
+		var newcomer: PlantState = game_state.plants.back()
+		for plant in game_state.plants:
+			var view: PlantView = _plant_views.get(plant.instance_id)
+			if view != null:
+				view.notice_arrival(newcomer.position_normalized.x - plant.position_normalized.x)
+	if not camera.visible and not journal.visible and not stall_panel.visible:
+		var earned := game_state.coins - previous_coins
 		var discovery_name := _get_new_discovery_name(previous_discoveries)
-		if not discovery_name.is_empty() and not journal.visible:
-			_show_toast(tr("TOAST_NEW_DISCOVERY") % discovery_name)
+		if not discovery_name.is_empty():
+			var arrival := game_state.find_plant(game_state.arrival_ids.back()) if not game_state.arrival_ids.is_empty() else null
+			if arrival != null:
+				details.celebrate(arrival.position_normalized)
+			_show_toast(_with_coins(tr("TOAST_NEW_DISCOVERY") % discovery_name, earned))
 			sounds.cue(GardenAudio.BELL)
-		elif game_state.plants.size() > previous_count and not journal.visible:
-			_show_toast(tr("TOAST_NEW_PLANT"))
+		elif game_state.plants.size() > previous_count:
+			var family: bool = game_state.plants.back().birth_source == PlantState.SOURCE_REPRODUCTION
+			_show_toast(_with_coins(tr("BIRTH_CELEBRATE" if family else "TOAST_NEW_PLANT"), earned))
+		elif game_state.grew_up > previous_grown:
+			_show_toast(_with_coins(tr("GROW_CELEBRATE") % (game_state.grew_up - previous_grown), earned))
+		elif earned > 0:
+			_show_toast(tr("COIN_GAIN") % earned)
 	if stall_panel.visible and _get_stall_state_signature() != _stall_presented_signature:
 		_stall_state_changed_during_last_advance = true
 		_refresh_stall()
@@ -538,6 +581,7 @@ func _set_background_actions_suspended(suspended: bool) -> void:
 	_background_actions_suspended = suspended
 	journal_button.disabled = suspended or not _saving_enabled
 	guide.disabled = journal_button.disabled
+	_set_care_disabled(guide.disabled)
 	for view: PlantView in _plant_views.values():
 		if is_instance_valid(view):
 			view.set_interaction_enabled(_can_touch_jar())
@@ -708,7 +752,13 @@ func _update_hud() -> void:
 		game_state,
 		tuning,
 	).to_upper().replace(" ", "_")
-	water_label.text = tr(water_state_key)
+	meter.value = game_state.water_level
+	var forecast := GardenSimulator.moisture_forecast(game_state, tuning, content_catalog)
+	water_label.tooltip_text = tr(water_state_key)
+	if forecast > 0:
+		water_label.tooltip_text += "  ·  " + journal.duration(forecast)
+	dew_button.visible = game_state.dew_available
+	dew_button.tooltip_text = tr("DEW_HINT")
 	capacity_label.text = tr("UI_HUD_CAPACITY") % [game_state.plants.size(), capacity]
 	water_effects.set_level(game_state.water_level)
 
@@ -737,7 +787,56 @@ func _update_hud() -> void:
 	var night: bool = environment_snapshot.light_state == EnvironmentProvider.NIGHT
 	night_tint.set_night(night)
 	_update_interactions(night, capacity)
+	_fit_care_labels()
 	journal.update_live()
+	_update_browser_book()
+
+
+func _fit_care_labels() -> void:
+	if not is_node_ready() or game_state == null:
+		return
+	for button: Button in [water_label, pinned]:
+		var full := button.tooltip_text
+		var font := button.get_theme_font("font")
+		var width := font.get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font")).x
+		var padding := button.get_theme_stylebox("normal").get_minimum_size().x
+		var available := button.size.x - padding - button.icon.get_width() - button.get_theme_constant("h_separation")
+		if width <= available or button.size.x <= 0:
+			button.text = full
+		elif button == water_label:
+			button.text = full.get_slice("  ·  ", 0)
+		else:
+			button.text = tr("PINNED_SHORT")
+
+
+## The desktop shell only mirrors public, localized garden details. Keep
+## nicknames, the save and all decisions about timers and clues in the game.
+func _update_browser_book() -> void:
+	if _browser_book == null or not _browser_book.visible or game_state == null:
+		return
+	var entries: Array[Dictionary] = []
+	for variant in content_catalog.plant_variants:
+		if variant != null:
+			var found := game_state.discovered_variant_ids.find(variant.id)
+			entries.append({
+				"id": variant.id, "order": found,
+				"name": _localized_content_name(variant) if found >= 0 else tr("UI_UNKNOWN_VARIANT"),
+			})
+	var clue := tr("INTRO_RECIPE" if game_state.welcome_pending else "J_CLUES")
+	var target := content_catalog.get_variant(game_state.pinned_variant_id)
+	if target != null:
+		clue = tr(target.undiscovered_hint_key)
+		if game_state.welcome_pending and target.id == tuning.welcome_variant:
+			clue = tr("INTRO_RECIPE")
+	_browser_book.update(JSON.stringify({
+		"garden": tr("J_KICKER") % [game_state.garden_number, _localized_content_name(_get_active_environment_definition())],
+		"arrival": tr("CLUE_FULL") if game_state.plants.size() >= _get_active_capacity() else journal.arrival_time(),
+		"pair": paired.text if paired.visible else "",
+		"pinned": target.id if target != null else "",
+		"clue": clue,
+		"condition": pinned.tooltip_text if target != null else "",
+		"entries": entries,
+	}))
 
 
 func _apply_content_presentation() -> void:
@@ -782,6 +881,7 @@ func _show_save_error(message: String) -> void:
 	journal.hide()
 	camera.hide()
 	guide.disabled = true
+	_set_care_disabled(true)
 	journal_button.disabled = true
 	sounds.configure(null, false)
 	simulation_timer.stop()
@@ -819,15 +919,44 @@ func _has_sparkles(instance_id: String) -> bool:
 	)
 
 
+func _cheer_pair(pair: Dictionary) -> void:
+	for plant in [pair.first, pair.second]:
+		var view: PlantView = _plant_views.get(plant.instance_id)
+		if view != null and not view.is_dragging():
+			view.react_to_pet()
+
+
 func _update_interactions(night: bool, capacity: int) -> void:
 	if game_state.pinned_variant_id in game_state.discovered_variant_ids:
 		game_state.pinned_variant_id = &""
 	var pairs := GardenSimulator.refresh_pairs(game_state, tuning, capacity, content_catalog)
+	var keys: Array[String] = []
+	var next_chance := INF
+	var first_chance := false
+	_pair_member = ""
 	for pair in pairs:
-		var progress := float(game_state.reproduction_pair_progress.get(pair.key, 0.0))
-		pair.fraction = clampf(progress / tuning.reproduction_attempt_seconds, 0.0, 1.0)
+		keys.append(pair.key)
+		pair.fraction = clampf(pair.progress / pair.seconds, 0.0, 1.0) if pair.can_finish else 0.0
+		if pair.can_finish and pair.remaining < next_chance:
+			next_chance = pair.remaining
+			first_chance = pair.introductory
+			_pair_member = pair.first.instance_id
+		if pair.key not in _pair_keys and pair.progress < 2.0:
+			_cheer_pair(pair)
+	# A quiet, synchronized hop while waiting. Purely visual and never part
+	# of the saved pair timer or the simulation's random stream.
+	var now := Time.get_ticks_msec()
+	if keys != _pair_keys or _next_play_ms == 0:
+		_next_play_ms = now + 18000
+	elif not night and not pairs.is_empty() and _can_touch_jar() and now >= _next_play_ms:
+		_cheer_pair(pairs[floori(now / 23000.0) % pairs.size()])
+		_next_play_ms = now + 23000
+	_pair_keys = keys
 	details.pairs = pairs
 	details.decoration = game_state.decoration
+	details.expect_visitor = game_state.plants.size() < capacity and GardenSimulator.welcome_ready(game_state, tuning) and (
+		game_state.next_spawn_unix_seconds - game_state.last_simulated_unix_seconds <= 12
+	)
 	details.queue_redraw()
 
 	var adults := 0
@@ -835,7 +964,8 @@ func _update_interactions(night: bool, capacity: int) -> void:
 		var view: PlantView = _plant_views.get(member.instance_id)
 		if view == null:
 			continue
-		if GardenSimulator.can_reproduce(member, tuning):
+		view.pairing_available = game_state.plants.size() < capacity and GardenSimulator.can_reproduce(member, tuning)
+		if view.pairing_available:
 			adults += 1
 		var closest := INF
 		var direction := 0.0
@@ -853,13 +983,27 @@ func _update_interactions(night: bool, capacity: int) -> void:
 				closest = distance
 				direction = offset.x
 				toward_parent = parent
-		view.set_garden_pose(night, direction, toward_parent)
+		view.set_garden_pose(night, direction, toward_parent,
+			game_state.plants.size() <= 7 and closest > 0.038, closest < 0.048)
 
 	var other := game_state.other_garden
 	_guide_shows_other_garden = false
-	if game_state.pinned_variant_id != &"":
-		guide.text = journal.clue_text()
-	elif not game_state.discovery_ids.is_empty():
+	# A clue and a pair have independent controls. The rim stays free for
+	# time-sensitive news and the next step in the opening lesson.
+	pinned.visible = game_state.pinned_variant_id != &""
+	paired.visible = not pairs.is_empty()
+	# Reserve the same space with or without a pin. Changing the jar bounds
+	# can clamp a friend against the glass and change their saved position.
+	tracking.custom_minimum_size.y = maxf(pinned.get_combined_minimum_size().y, paired.get_combined_minimum_size().y)
+	if pinned.visible:
+		pinned.tooltip_text = journal.clue_text()
+	if paired.visible:
+		if next_chance == INF:
+			paired.text = tr("PAIR_TOO_LATE")
+			_pair_member = pairs[0].first.instance_id
+		else:
+			paired.text = tr("PAIR_FIRST" if first_chance else "PAIR_NEXT") % journal.duration(next_chance)
+	if not game_state.discovery_ids.is_empty():
 		guide.text = tr("GUIDE_NEW")
 	elif not game_state.arrival_ids.is_empty() or game_state.grew_old > 0:
 		guide.text = tr("GUIDE_NEWS")
@@ -868,15 +1012,23 @@ func _update_interactions(night: bool, capacity: int) -> void:
 		guide.text = tr("GUIDE_OTHER") % other.garden_number
 	elif game_state.plants.size() >= capacity:
 		guide.text = tr("CLUE_FULL")
-	elif not pairs.is_empty():
-		var remaining := tuning.reproduction_attempt_seconds
-		for pair in pairs:
-			remaining = minf(remaining, (1.0 - pair.fraction) * tuning.reproduction_attempt_seconds)
-		guide.text = tr("GUIDE_PAIR") % journal.duration(remaining)
-	elif game_state.first_arrival_pending:
-		var key := "GUIDE_FIRST_WATER" if game_state.water_level <= 0 else "GUIDE_FIRST_MEET"
+	elif game_state.first_arrival_pending or GardenSimulator.welcome_ready(game_state, tuning):
+		var key := "GUIDE_FIRST_WATER"
+		if GardenSimulator.welcome_ready(game_state, tuning) or not game_state.welcome_pending and game_state.water_level > 0:
+			if not pairs.is_empty():
+				key = "GUIDE_VISITOR"
+			elif adults >= 2:
+				key = "GUIDE_FIRST_PAIR"
+			else:
+				key = "GUIDE_FIRST_PET" if game_state.met_friend else "GUIDE_FIRST_MEET"
+				if &"pet" in game_state.journey:
+					key = "GUIDE_FIRST_READY" if game_state.moved_friend else "GUIDE_FIRST_DRAG"
 		var remaining := game_state.next_spawn_unix_seconds - game_state.last_simulated_unix_seconds
 		guide.text = tr(key) % journal.duration(remaining)
+	elif game_state.welcome_pending and game_state.active_environment_id == GameState.DEFAULT_ENVIRONMENT_ID:
+		guide.text = tr("GUIDE_LATE")
+	elif not pairs.is_empty():
+		guide.text = tr("GUIDE_VISITOR") % journal.duration(game_state.next_spawn_unix_seconds - game_state.last_simulated_unix_seconds)
 	elif adults >= 2:
 		guide.text = tr("GUIDE_GROWN")
 	elif other != null:
@@ -905,6 +1057,75 @@ func _maybe_welcome() -> void:
 		journal.open_page(GardenJournal.Page.GARDENS)
 
 
+func _set_care_disabled(disabled: bool) -> void:
+	for action in [coins_label, water_label, light_label, capacity_label, sip_button, dew_button, pinned, paired]:
+		action.disabled = disabled
+
+
+func _open_gardens() -> void:
+	if _can_touch_jar() and _advance_to_now():
+		journal.open_page(GardenJournal.Page.GARDENS)
+
+
+func _open_journey() -> void:
+	if _can_touch_jar() and _advance_to_now():
+		journal.open_page(GardenJournal.Page.JOURNEY)
+
+
+func _inspect_pair() -> void:
+	if _pair_member != "":
+		_on_inspected(_pair_member)
+
+
+func _collect_dew() -> void:
+	if not _can_touch_jar() or not game_state.dew_available or not _advance_to_now():
+		return
+	game_state.dew_available = false
+	game_state.coins += tuning.dew_coins
+	sounds.cue(GardenAudio.BELL)
+	_show_toast(_with_coins(tr("DEW_FOUND"), tuning.dew_coins))
+	_update_hud()
+	_save_game()
+
+
+func _with_coins(message: String, amount: int) -> String:
+	if amount <= 0:
+		return message
+	return message + "   ·   " + tr("COIN_GAIN_ONE" if amount == 1 else "COIN_GAIN") % amount
+
+
+func _on_petted(instance_id: String) -> void:
+	var plant := game_state.find_plant(instance_id)
+	if not _can_touch_jar() or plant == null:
+		return
+	game_state.met_friend = true
+	var amount := game_state.earn(&"pet", tuning)
+	_show_toast(_with_coins(tr("PET_" + String(plant.personality()).to_upper()), amount))
+	_update_hud()
+	_save_game()
+
+
+func _on_friend_touch(first: String, second: String) -> void:
+	if not _can_touch_jar():
+		return
+	var remaining := 0.0
+	for id in [first, second]:
+		var resident := game_state.find_plant(id)
+		if resident == null:
+			return
+		if resident.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.OLD:
+			_show_toast(tr("J_ELDER"))
+			return
+		remaining = maxf(remaining, tuning.young_duration_seconds - resident.lifecycle_elapsed_seconds)
+		if resident.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.ADULT and not GardenSimulator.can_reproduce(resident, tuning):
+			_show_toast(tr("J_RESTING"))
+			return
+	if game_state.plants.size() >= _get_active_capacity():
+		_show_toast(tr("CLUE_FULL"))
+	elif remaining > 0.0:
+		_show_toast(tr("PAIR_YOUNG") % journal.duration(remaining))
+
+
 func _open_guide() -> void:
 	if not _can_touch_jar():
 		return
@@ -921,6 +1142,10 @@ func _open_journal() -> void:
 
 func _on_inspected(instance_id: String) -> void:
 	if _can_touch_jar() and _advance_to_now():
+		if not game_state.met_friend:
+			game_state.met_friend = true
+			_update_hud()
+			_save_game()
 		journal.inspect(instance_id)
 
 
@@ -933,12 +1158,15 @@ func _restore_journal_focus() -> void:
 		journal_button.grab_focus()
 
 
-func _open_collection() -> void:
+func _open_stall_from_journal(sales: bool = false) -> void:
 	if not _saving_enabled:
 		return
 	journal.close()
 	_refresh_stall()
-	stall_panel.open_collection()
+	if sales:
+		stall_panel.open_sales()
+	else:
+		stall_panel.open_collection()
 
 
 func _on_clue_requested(variant_id: StringName) -> void:
@@ -1057,7 +1285,11 @@ func _take_photo() -> void:
 
 
 func _on_photo_saved(success: bool) -> void:
-	_show_toast(tr("PHOTO_SAVED" if success else "PHOTO_ERROR"))
+	var amount := game_state.reward_photo(tuning) if success and _saving_enabled else 0
+	_show_toast(_with_coins(tr("PHOTO_SAVED" if success else "PHOTO_ERROR"), amount))
+	if amount > 0:
+		_update_hud()
+		_save_game()
 
 
 func _localized_content_name(definition: Resource) -> String:

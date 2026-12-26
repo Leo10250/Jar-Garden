@@ -106,7 +106,7 @@ msgid "UI_SELL_PRICE"
 msgstr "出售 • %d"
 
 msgid "UI_NEED_COINS"
-msgstr "还需 %d"
+msgstr "售价 %d"
 
 msgid "UI_SUMMARY_WIDE"
 msgstr "%d 金币\n%d / %d 株"
@@ -214,7 +214,7 @@ msgid "STAGE_OLD"
 msgstr "老年"
 
 msgid "TOAST_NEW_DISCOVERY"
-msgstr "发现新品种：%s"
+msgstr "发现了%s！"
 
 msgid "TOAST_AWAY_CHANGED"
 msgstr "离开期间，花园悄悄发生了变化"
@@ -640,7 +640,7 @@ msgid "BIRTH_RECOVERY"
 msgstr "花园小帮手"
 
 msgid "J_STATUS"
-msgstr "年龄 %s  ·  湿润度 %d%%"
+msgstr "年龄 %s"
 
 msgid "J_GROW_TIME"
 msgstr "还有 %s 成年"
@@ -700,10 +700,10 @@ msgid "CLUE_PAIR_WATER"
 msgstr "双亲%s  ·  目标为%s"
 
 msgid "CLUE_MATCH"
-msgstr "现在的环境适合迎接新伙伴"
+msgstr "条件满足  ·  %s 后再试"
 
 msgid "CLUE_MATCH_PAIR"
-msgstr "这对伙伴也许会带来惊喜"
+msgstr "配对成功  ·  %s 后再试"
 
 msgid "PHOTO_MODE"
 msgstr "打开相机"
@@ -791,3 +791,201 @@ msgstr "浇点水吧  ·  新伙伴还有 %s 到来"
 
 msgid "GUIDE_FIRST_MEET"
 msgstr "轻触伙伴  ·  新伙伴还有 %s 到来"
+
+msgid "CARE_SIP"
+msgstr "少量浇水"
+
+msgid "CARE_DEW"
+msgstr "收露珠"
+
+msgid "DEW_HINT"
+msgstr "收集小伙伴留下的露珠。"
+
+msgid "DEW_FOUND"
+msgstr "收集了一颗露珠！"
+
+msgid "COIN_GAIN"
+msgstr "金币 +%d"
+
+msgid "CARE_SMALL"
+msgstr "细雨轻洒"
+
+msgid "PAIR_YOUNG"
+msgstr "先做朋友吧！还有 %s 长大"
+
+msgid "PAIR_FIRST"
+msgstr "首个宝宝还有 %s"
+
+msgid "PAIR_NEXT"
+msgstr "配对机会还有 %s"
+
+msgid "WELCOME_CLUE"
+msgstr "已邀请森林伙伴"
+
+msgid "GUIDE_FIRST_PET"
+msgstr "长按抚摸  ·  新伙伴还有 %s"
+
+msgid "GUIDE_FIRST_PAIR"
+msgstr "拖到一起  ·  新伙伴还有 %s"
+
+msgid "GUIDE_VISITOR"
+msgstr "下次来访机会还有 %s"
+
+msgid "GUIDE_LATE"
+msgstr "浇水邀请森林里的伙伴"
+
+msgid "BIRTH_CELEBRATE"
+msgstr "家族迎来了新宝宝！"
+
+msgid "GROW_CELEBRATE"
+msgstr "长大的伙伴  ·  %d"
+
+msgid "INTRO_RECIPE"
+msgstr "第一次在森林里浇足水，就能迎来戴叶子的小伙伴，夜晚也可以。"
+
+msgid "J_JOURNEY"
+msgstr "成长足迹"
+
+msgid "GOAL_WALLET"
+msgstr "花园金币  ·  %d"
+
+msgid "GOAL_GUIDE"
+msgstr "每发现一个新品种可得 %d 枚金币。也可以收集露珠或完成下方的小目标。"
+
+msgid "GOAL_CHAPTERS"
+msgstr "收集里程碑"
+
+msgid "GOAL_DISCOVER"
+msgstr "发现第一个新品种"
+
+msgid "GOAL_GARDEN"
+msgstr "开启第二座花园"
+
+msgid "GOAL_FIVE"
+msgstr "结识五种伙伴"
+
+msgid "GOAL_COMPLETE"
+msgstr "集齐所有品种"
+
+msgid "GOAL_TRAITS"
+msgstr "找到三种稀有印记"
+
+msgid "GOAL_CARE"
+msgstr "照料奖励  ·  各限一次"
+
+msgid "GOAL_ADULT"
+msgstr "养大一只团子"
+
+msgid "GOAL_PET"
+msgstr "长按抚摸一位伙伴"
+
+msgid "GOAL_PHOTO"
+msgstr "拍下第一张花园照片"
+
+msgid "GOAL_FAMILY"
+msgstr "迎来配对的第一个宝宝"
+
+msgid "GOAL_NIGHT"
+msgstr "培育出夜间变异品种"
+
+msgid "GOAL_GRANDCHILD"
+msgstr "迎来第三代团子"
+
+msgid "GOAL_DONE"
+msgstr "已完成"
+
+msgid "GOAL_OPEN"
+msgstr "待完成"
+
+msgid "PET_TIP"
+msgstr "在罐里长按这位伙伴就能抚摸它。"
+
+msgid "PERSONALITY_SLEEPY"
+msgstr "瞌睡虫"
+
+msgid "PERSONALITY_CURIOUS"
+msgstr "好奇心"
+
+msgid "PERSONALITY_PLAYFUL"
+msgstr "淘气包"
+
+msgid "PERSONALITY_SHY"
+msgstr "害羞鬼"
+
+msgid "PERSONALITY_AFFECTIONATE"
+msgstr "爱贴贴"
+
+msgid "QUIRK_SLEEPY"
+msgstr "喜欢晒着太阳打盹。"
+
+msgid "QUIRK_CURIOUS"
+msgstr "爱盯着水珠落下。"
+
+msgid "QUIRK_PLAYFUL"
+msgstr "没事也喜欢蹦一蹦。"
+
+msgid "QUIRK_SHY"
+msgstr "轻轻一碰就会脸红。"
+
+msgid "QUIRK_AFFECTIONATE"
+msgstr "总想靠近朋友。"
+
+msgid "PET_SLEEPY"
+msgstr "迷迷糊糊地伸了个懒腰"
+
+msgid "PET_CURIOUS"
+msgstr "好奇地看了看你的手"
+
+msgid "PET_PLAYFUL"
+msgstr "好痒呀！"
+
+msgid "PET_SHY"
+msgstr "小脸红扑扑的！"
+
+msgid "PET_AFFECTIONATE"
+msgstr "亲昵地蹭了蹭你"
+
+msgid "NEED_MORE"
+msgstr "还差 %d"
+
+msgid "FIND_CLUE"
+msgstr "下一条线索"
+
+msgid "J_WETNESS"
+msgstr "湿润度"
+
+msgid "J_FIRST_PAIR"
+msgstr "与 %s 配对  ·  %s 后迎来第一个宝宝"
+
+msgid "GUIDE_FIRST_DRAG"
+msgstr "试着拖动小伙伴  ·  新伙伴还有 %s"
+
+msgid "J_MORE_WATER"
+msgstr "在森林里浇足水"
+
+msgid "PINNED_SHORT"
+msgstr "已固定线索"
+
+msgid "GOAL_CARE_HINT"
+msgstr "轻点金币，看看怎样赚取更多金币。"
+
+msgid "COIN_GAIN_ONE"
+msgstr "+%d 金币"
+
+msgid "PHOTO_FINDS"
+msgstr "首次拍到每个特别品种可获得 %d 枚金币。已拍到 %d / %d。"
+
+msgid "J_FORECAST"
+msgstr "%s状态还将保持约 %s。"
+
+msgid "J_MOISTURE"
+msgstr "罐子湿润度  ·  %s"
+
+msgid "GUIDE_FIRST_READY"
+msgstr "留意闪光  ·  新伙伴还有 %s"
+
+msgid "PAIR_TOO_LATE"
+msgstr "试试更年轻的成年伙伴"
+
+msgid "J_TOO_LATE"
+msgstr "与 %s 配对  ·  其中一位会在下次机会前进入老年。"

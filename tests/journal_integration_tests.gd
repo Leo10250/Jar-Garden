@@ -21,8 +21,11 @@ func _run() -> void:
 	_viewport = SubViewport.new()
 	root.add_child(_viewport)
 	_viewport.size = SIZES[0]
+	await _pin_preserves_placement()
+	await _first_bloom()
 	await _touch_and_pairing()
 	await _welcome_and_progression()
+	await _return_to_full_jar()
 	await _shared_discoveries()
 	TranslationServer.set_locale("zh_CN")
 	await _localized_ui()
@@ -87,6 +90,139 @@ func _move(view: PlantView, relative: Vector2) -> void:
 	view._gui_input(drag)
 
 
+func _pin_preserves_placement() -> void:
+	var path := TestTempPaths.make_path("jar_rim")
+	_start(path)
+	await _settle()
+	var state := _main.game_state
+	var view: PlantView = _main._plant_views[state.plants[0].instance_id]
+	_touch(view, true)
+	_move(view, Vector2(-900, 0))
+	_touch(view, false)
+	var baseline := state.plants[0].position_normalized
+	var bounds := _main.plant_bounds.get_global_rect()
+	for id in [&"leaf_cap", &""]:
+		_main._on_clue_requested(id)
+		await _settle()
+		var saved := LocalSave.load_state_result(state.last_simulated_unix_seconds, path, TUNING)
+		_expect(_main.plant_bounds.get_global_rect().is_equal_approx(bounds)
+			and state.plants[0].position_normalized.is_equal_approx(baseline)
+			and saved.state.plants[0].position_normalized.is_equal_approx(baseline),
+			"Pinning or unpinning a clue must preserve a friend's position against the glass.")
+	await _stop()
+
+
+func _first_bloom() -> void:
+	var path := TestTempPaths.make_path("first_bloom")
+	_start(path)
+	await _settle()
+	var state := _main.game_state
+	var book := _main.journal
+	var a: PlantView = _main._plant_views[state.plants[0].instance_id]
+	var b: PlantView = _main._plant_views[state.plants[1].instance_id]
+	var personalities := {}
+	for plant in state.plants:
+		personalities[plant.personality()] = true
+	_expect(personalities.size() == 5, "Each starting friend has a different personality.")
+	_main.sip_button.pressed.emit()
+	_expect(is_equal_approx(state.water_level, TUNING.water_level_per_press * TUNING.small_pour_fraction),
+		"Small pours use the same care path with a smaller amount.")
+	_main.water_button.pressed.emit()
+	var meet := _main.guide.text
+	_touch(a, true)
+	_touch(a, false)
+	await _settle()
+	_expect(state.met_friend and meet != _main.guide.text and book.visible,
+		"Meeting a friend advances the onboarding message.")
+	_expect(book._growth != null and book._drops.size() == 5, "Young residents have a growth meter and five drops.")
+	var caption := book._drops[0].get_parent().get_child(0) as Label
+	_expect(caption.get_line_count() == 1, "The wetness label must not wrap vertically.")
+	book.close()
+	await _settle()
+	var before := state.coins
+	var point := a.position
+	for attempt in 2:
+		_touch(a, true)
+		a._process(0.65)
+		_touch(a, false)
+	_expect(a._joy > 0 and not book.visible and a.position.is_equal_approx(point),
+		"Holding to pet cannot inspect or move the friend on release.")
+	_expect(state.coins == before + TUNING.journey_coins[&"pet"], "Repeat pets pay once.")
+	_main.coins_label.pressed.emit()
+	await _settle()
+	_expect(book.page == GardenJournal.Page.JOURNEY and book.rows.size.x <= book.scroll.size.x + 1,
+		"Coins lead to a readable journey on the smallest screen.")
+	for card in book.rows.get_children():
+		_expect(card.mouse_filter == Control.MOUSE_FILTER_PASS, "Touch swipes must reach the journal scroll area.")
+	var collection := book.find_child("CollectionStamps", true, false)
+	_expect(collection != null and collection.get_child_count() == _main.content_catalog.plant_variants.size(),
+		"Journey illustrates every discovered and undiscovered shape.")
+	book.close()
+	_main._on_clue_requested(&"leaf_cap")
+	await _settle()
+	_expect(_main.pinned.text == tr("WELCOME_CLUE") and _main.guide.text.contains(
+		book.duration(state.next_spawn_unix_seconds - state.last_simulated_unix_seconds)),
+		"The pin leaves room for the first visitor countdown.")
+	a.set_normalized_center(Vector2(0.22, 0.32))
+	b.set_normalized_center(Vector2(0.54, 0.32))
+	_touch(a, true)
+	for i in 32:
+		_move(a, Vector2(7, 0))
+	_expect(a._social_time > 0 and b._social_time > 0 and not a._partner_glow,
+		"Young friends show a brief reaction without an adult glow.")
+	_touch(a, false)
+	_expect(_main.details.pairs.is_empty() and _main.toast_label.text.begins_with(tr("PAIR_YOUNG") % ""),
+		"Young contact explains when the friends will grow.")
+	var due := state.next_spawn_unix_seconds
+	_main._advance_simulation_to(due - 8)
+	_main._sync_plant_views()
+	_main._update_hud()
+	await _settle()
+	_expect(_main.details.expect_visitor and _main.paired.visible and _main.pinned.visible,
+		"Countdown sparkles, a pin and the first pair coexist.")
+	_expect(_main.paired.text == tr("PAIR_FIRST") % book.duration(
+		TUNING.welcome_pair_seconds - float(state.reproduction_pair_progress.get(_main.details.pairs[0].key, 0.0))),
+		"The first pair label uses actual simulation progress.")
+	var original_age := state.plants[0].lifecycle_elapsed_seconds
+	state.plants[0].lifecycle_elapsed_seconds = TUNING.young_duration_seconds + TUNING.adult_duration_seconds - 100
+	_main._update_hud()
+	_expect(_main.paired.text == tr("PAIR_TOO_LATE") and book._status_text(state.plants[0]).contains(
+		tr("J_TOO_LATE") % book._display(state.plants[1])), "The jar and profile flag contacts that will age out.")
+	state.plants[0].lifecycle_elapsed_seconds = original_age
+	_main._advance_simulation_to(due)
+	_main._sync_plant_views()
+	_main._update_hud()
+	await _settle()
+	_expect(not _main.pinned.visible and _main.paired.visible and _main.guide.text == tr("GUIDE_NEW"),
+		"Discovery clears the solved clue without hiding a pair.")
+	_expect(not _main.details.expect_visitor and _main.dew_button.visible,
+		"Arrival ends the anticipation and leaves a dewdrop.")
+	before = state.coins
+	_main.dew_button.pressed.emit()
+	_main.dew_button.pressed.emit()
+	_expect(state.coins == before + TUNING.dew_coins and not state.dew_available, "A dewdrop cannot be collected twice.")
+	_main.guide.pressed.emit()
+	await _settle()
+	await _press("PinNext")
+	_expect(state.pinned_variant_id != &"" and state.pinned_variant_id not in state.discovered_variant_ids,
+		"Pin a new silhouette directly from the first discovery.")
+	await _press("ReadNews")
+	_expect(_main.pinned.visible and _main.paired.visible, "Reading news keeps both persistent controls.")
+	_main.camera.saved.emit(false)
+	_expect(&"photo" not in state.journey, "A failed photo never awards coins.")
+	_main.camera.saved.emit(true)
+	_expect(&"photo" in state.journey and &"leaf_cap" in state.photographed_variant_ids, "Successful photos record the varieties present.")
+	_main.journal_button.pressed.emit()
+	await _settle()
+	await _press("Portrait_" + state.plants[1].instance_id)
+	_expect(book.page == GardenJournal.Page.BLOB and book.selected_id == state.plants[1].instance_id,
+		"Portraits themselves open the correct resident.")
+	var stored := LocalSave.load_state_result(state.last_simulated_unix_seconds, path, TUNING)
+	_expect(stored.state.met_friend and stored.state.journey == state.journey and not stored.state.dew_available,
+		"Save the lesson, paid goals and spent dew.")
+	await _stop()
+
+
 func _touch_and_pairing() -> void:
 	var path := TestTempPaths.make_path("journal_drag")
 	_start(path)
@@ -118,6 +254,8 @@ func _touch_and_pairing() -> void:
 	_main._update_hud()
 	await _settle()
 	_expect(is_instance_valid(editor) and editor.text == "In progress", "Growth cannot erase a draft nickname.")
+	_expect(_main.journal._stage_caption.text.begins_with(tr("STAGE_ADULT")) and not _main.journal._growth.visible,
+		"While typing, the stage and growth meter agree with the adult status.")
 	_main.journal.close()
 	_touch(a, true)
 	_move(a, Vector2(6, 0))
@@ -127,6 +265,7 @@ func _touch_and_pairing() -> void:
 	for plant in state.plants:
 		plant.lifecycle_elapsed_seconds = TUNING.young_duration_seconds + 60
 	_main._sync_plant_views()
+	_main._update_hud()
 	for size in SIZES:
 		_viewport.size = size
 		await _settle()
@@ -135,7 +274,9 @@ func _touch_and_pairing() -> void:
 		_touch(a, true)
 		for i in 32:
 			_move(a, Vector2(7, 0))
+		_expect(a._partner_glow and b._partner_glow, "Available adults glow together during contact.")
 		_touch(a, false)
+		_expect(not a._partner_glow and not b._partner_glow, "Only the true pair indicator remains after release.")
 		_expect(_main.details.pairs.size() == 1, "Drag to contact creates a heart at %s." % size)
 		_expect(not _main.journal.visible, "Dragging cannot trigger inspection.")
 		_main._advance_simulation_to(state.last_simulated_unix_seconds + 20)
@@ -220,6 +361,8 @@ func _welcome_and_progression() -> void:
 	var edit := book.find_child("Nickname", true, false) as LineEdit
 	edit.text = "Dew"
 	await _press("SaveName")
+	_expect(book._stage_caption.text.contains(tr("PLANT_MOONBELL_NAME")),
+		"A nicknamed friend still identifies their variety.")
 	await _press("Favorite")
 	_expect(state.find_plant(baby.instance_id).favorite and state.find_plant(baby.instance_id).nickname == "Dew",
 		"Journal actions edit this resident.")
@@ -237,7 +380,7 @@ func _welcome_and_progression() -> void:
 	item.clue_button.pressed.emit()
 	await _settle()
 	_expect(state.pinned_variant_id == &"leaf_cap" and not stall.visible, "Pin a mystery from the collection.")
-	_expect(_main.guide.text == book.clue_text(), "Jar and journal hints agree.")
+	_expect(_main.pinned.visible and _main.pinned.text == book.clue_text(), "Jar and journal hints agree.")
 	_main.guide.pressed.emit()
 	await _settle()
 	await _press("Unpin")
@@ -311,6 +454,33 @@ func _welcome_and_progression() -> void:
 	for picture in pictures:
 		DirAccess.remove_absolute(picture)
 	DirAccess.remove_absolute(directory)
+
+
+func _return_to_full_jar() -> void:
+	var path := TestTempPaths.make_path("full_return")
+	var yesterday := int(Time.get_unix_time_from_system()) - 86400
+	var state := GameState.create_new(yesterday, TUNING, 0)
+	state.pinned_variant_id = &"moss_cushion"
+	while state.plants.size() < 12:
+		state.spawn_plant_with_context(&"base_common", Vector2(0.4, 0.2), yesterday,
+			TUNING, PlantState.SOURCE_ENVIRONMENTAL)
+	_expect(LocalSave.save_state(state, path, TUNING) == OK, "Prepare a full garden with unread visitors.")
+	_start(path)
+	await _settle()
+	var book := _main.journal
+	_expect(book.visible and book._schedule == null and not _main.paired.visible,
+		"A full jar shows no visitor or breeding timer even with a pinned clue.")
+	await _press("Unpin")
+	_expect(is_instance_valid(book._forecast) and book._schedule == null,
+		"Unpinning in a full jar preserves moisture information without advertising a visit.")
+	await _press("ViewSanctuary")
+	_expect(book.page == GardenJournal.Page.SANCTUARY, "The welcome offers an immediate home for elders.")
+	await _press("J_NOTES")
+	await _press("VisitMarket")
+	_expect(not book.visible and _main.stall_panel.visible and _main.stall_panel.sell_button.button_pressed,
+		"The market shortcut goes straight to the resident list.")
+	_expect(_main.game_state.plants.size() == 12, "Viewing the choices cannot sell or retire anyone.")
+	await _stop()
 
 
 func _shared_discoveries() -> void:

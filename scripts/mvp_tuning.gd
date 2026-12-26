@@ -48,6 +48,14 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var current_moisture_share: float = 0.65
 @export_range(0.0, 1.0, 0.01) var rare_trait_chance: float = 0.08
 
+@export_group("First garden")
+## Disabled by default for custom and legacy simulations.
+@export var welcome_variant: StringName = &""
+@export_range(0, 3600) var welcome_pair_seconds: int = 0
+@export_range(0, 3600) var second_arrival_min_seconds: int = 0
+@export_range(0, 3600) var second_arrival_max_seconds: int = 0
+@export_range(0.05, 1.0) var small_pour_fraction: float = 0.25
+
 @export_group("Reproduction — Prototype")
 @export_range(0.01, 1.0, 0.01) var reproduction_contact_distance: float = 0.17
 @export_range(1.0, 86400.0, 1.0) var reproduction_attempt_seconds: float = 20.0
@@ -72,11 +80,18 @@ extends Resource
 @export_range(1.0, 86400.0, 1.0) var spawn_interval_min_seconds: float = 45.0
 @export_range(1.0, 86400.0, 1.0) var spawn_interval_max_seconds: float = 75.0
 @export_range(0.0, 1.0, 0.01) var spawn_base_success_chance: float = 0.65
+@export_range(0, 12) var crowded_free_spaces: int = 0
+@export_range(0.0, 1.0, 0.05) var crowded_arrival_multiplier: float = 1.0
 @export_range(0.0, 1.0, 0.01) var spawn_mutation_chance: float = 0.18
 @export_range(1, 4096, 1) var maximum_events_per_advance: int = 512
 
 @export_group("Economy — Prototype")
 @export_range(0, 100000, 1) var initial_coins: int = 20
+@export_range(0, 100) var discovery_coins: int = 0
+@export_range(0, 10) var dew_coins: int = 1
+@export_range(0, 10) var photo_variant_coins: int = 0
+## Shared, one-time rewards. Keys are also used by the journal's journey list.
+@export var journey_coins: Dictionary[StringName, int] = {}
 @export_range(1, 1000) var second_garden_discoveries: int = 3
 ## Collection milestones for plain glass, daisies, lanterns and stars.
 @export var decoration_unlocks: PackedInt32Array = PackedInt32Array([0, 2, 5, 10])

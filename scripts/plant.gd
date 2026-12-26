@@ -4,6 +4,8 @@ extends Control
 
 signal drag_finished(instance_id: String, normalized_center: Vector2)
 signal inspected(instance_id: String)
+signal petted(instance_id: String)
+signal friend_touch(first: String, second: String)
 signal position_canonicalized(instance_id: String, normalized_center: Vector2)
 
 enum DragSource {
@@ -54,6 +56,17 @@ var _night := false
 var _neighbor_direction := 0.0
 var _parent_nearby := false
 var _joy := 0.0
+var _personality: StringName
+var _hold_time := 0.0
+var _patted := false
+var _social_time := 0.0
+var _companion_near := false
+var _room_to_stretch := false
+var _welcoming := 0.0
+var _nearby_target := 0.0
+var pairing_available := false
+var _partner_glow := false
+var _size_factor := 1.0
 var _drag_distance := 0.0
 var _lift := 0.0
 var _canonical_bounds := Vector2.ZERO
@@ -102,6 +115,14 @@ func _process(delta: float) -> void:
 	var motion_period := _get_motion_period_seconds()
 	_motion_elapsed_seconds += maxf(delta, 0.0)
 	_joy = maxf(0.0, _joy - delta)
+	_social_time = maxf(0.0, _social_time - delta)
+	_welcoming = maxf(0.0, _welcoming - delta)
+	if is_dragging() and _drag_distance < TAP_SLOP and not _patted:
+		_hold_time += delta
+		if _hold_time >= 0.52:
+			_patted = true
+			react_to_pet()
+			petted.emit(_instance_id)
 	_lift = move_toward(_lift, 1.0 if is_dragging() else 0.0, delta * 9.0)
 	var phase := (_motion_elapsed_seconds / motion_period) * TAU
 	var bob_pixels := _get_idle_bob_pixels()
@@ -115,10 +136,17 @@ func _process(delta: float) -> void:
 		return
 	var time := _motion_elapsed_seconds
 	var sleep_cycle := fposmod(time, 23.0)
-	var sleeping := _night and sleep_cycle < 8.0 and not is_dragging() and _joy <= 0
+	var nap := _personality == &"sleepy" and sleep_cycle < 4.5
+	var sleeping := ((_night and sleep_cycle < 8.0) or nap) and not is_dragging() and _joy <= 0
 	var look := smoothstep(0.45, 0.9, sin(time * 0.87)) * _neighbor_direction
 	if _parent_nearby and _lifecycle_stage == PlantState.LifecycleStage.YOUNG:
 		look = _neighbor_direction * (0.55 + 0.45 * sin(time * 1.2))
+	if _personality == &"curious":
+		look = _nearby_target if _welcoming > 0.0 else _neighbor_direction * (0.5 + 0.5 * sin(time * 1.6))
+	elif _personality == &"affectionate" and _companion_near:
+		look = _neighbor_direction * 0.9
+	elif _personality == &"shy" and _social_time > 0.0:
+		look = -_neighbor_direction * 0.6
 	if sleeping or is_dragging():
 		look = 0.0
 	var blink := 1.0 - smoothstep(0.04, 0.11, absf(fposmod(time, 4.63) - 0.2))
@@ -134,10 +162,20 @@ func _process(delta: float) -> void:
 		left_eye.scale.y = 1.0 - 0.85 * eyelids
 		right_eye.scale.y = left_eye.scale.y
 	var bounce := sin(_joy * TAU * 1.6) * happy
-	idle_motion.position = Vector2(look * 9, sin(phase) * bob_pixels - 12 * _lift - 8 * bounce)
+	var hop := 0.0
+	if _personality == &"playful" and not sleeping and not is_dragging():
+		hop = maxf(0.0, sin(fposmod(time, 6.8) * 5.5)) if fposmod(time, 6.8) < 0.58 else 0.0
+	var stretch := _room_to_stretch and not is_dragging() and _active_contacts.is_empty()
+	_size_factor = move_toward(_size_factor, 1.18 if stretch else 1.0, delta * 0.9)
+	idle_motion.position = Vector2(look * 9, sin(phase) * bob_pixels - 12 * _lift - 8 * bounce - 36 * hop)
 	idle_motion.rotation = 0.085 * look + 0.045 * bounce
-	var squash := breath + _lift * 0.12 + bounce * 0.04
-	idle_motion.scale = Vector2(1.0 + squash, 1.0 - squash)
+	var squash := breath + _lift * 0.12 + bounce * 0.04 - hop * 0.09
+	# Sparse jars have room to stretch. Keep the authored collision geometry
+	# stable as a visitor arrives so existing pairs never lose progress.
+	idle_motion.scale = Vector2(1.0 + squash, 1.0 - squash) * _size_factor
+	accents.friendship = _social_time
+	accents.compatible = pairing_available and _partner_glow
+	accents.blush = _personality == &"shy" and (_companion_near or _social_time > 0.0 or happy > 0.0)
 	var kind := _definition.id if _definition != null else &""
 	accents.direction = _neighbor_direction
 	accents.position = VIEW_CENTER + idle_motion.position * visual_root.scale
@@ -148,17 +186,31 @@ func _process(delta: float) -> void:
 	)
 
 
-func set_garden_pose(night: bool, direction: float, parent_nearby: bool) -> void:
+func set_garden_pose(night: bool, direction: float, parent_nearby: bool, space: bool = false, near: bool = false) -> void:
+	_room_to_stretch = space
+	_companion_near = near
 	_night = night
 	_neighbor_direction = signf(direction)
 	_parent_nearby = parent_nearby
 
 
+func notice_arrival(direction: float) -> void:
+	_nearby_target = signf(direction)
+	_welcoming = 3.0
+
+
+func react_to_pet() -> void:
+	_joy = 1.05
+	_social_time = 1.35
+
+
 func react_to_water() -> void:
+	notice_arrival(0.5 - _normalized_center.x)
 	_joy = 1.2 + 0.12 * sin(_motion_elapsed_seconds)
 
 
 func show_details(plant: PlantState, unseen: bool = false) -> void:
+	_personality = plant.personality()
 	accents.favorite = plant.favorite
 	accents.trait_id = plant.trait_id
 	accents.sparkling = unseen
@@ -339,7 +391,7 @@ func _apply_hitbox_geometry(
 func _has_point(point: Vector2) -> bool:
 	if not is_node_ready() or _hitbox_points.size() < 3:
 		return Rect2(Vector2.ZERO, size).has_point(point)
-	return Geometry2D.is_point_in_polygon(point - hitbox_area.position, _hitbox_points)
+	return Geometry2D.is_point_in_polygon((point - hitbox_area.position) / _size_factor, _hitbox_points)
 
 
 ## Stable drag/collision geometry for Main. Values are in global canvas space;
@@ -550,6 +602,8 @@ func _handle_mouse_motion(event: InputEventMouseMotion) -> void:
 
 func _begin_drag(source: DragSource, touch_index: int = -1) -> void:
 	_drag_distance = 0
+	_hold_time = 0.0
+	_patted = false
 	_pending_motion = Vector2.ZERO
 	_drag_source = source
 	_active_touch_index = touch_index
@@ -569,7 +623,8 @@ func _end_drag() -> void:
 	_normalized_center = get_normalized_center()
 	if _is_bound:
 		if _drag_distance < TAP_SLOP:
-			inspected.emit(_instance_id)
+			if not _patted:
+				inspected.emit(_instance_id)
 		else:
 			drag_finished.emit(_instance_id, _normalized_center)
 			play_contact_bounce(Vector2.UP)
@@ -653,6 +708,14 @@ func _update_drag_blocked_contacts(blockers: Array[PlantView]) -> void:
 		if contact_id.is_empty():
 			contact_id = str(blocker.get_instance_id())
 		current_ids[contact_id] = blocker
+		if not _drag_blocked_contacts.has(contact_id):
+			if pairing_available and blocker.pairing_available:
+				_partner_glow = true
+				blocker._partner_glow = true
+			else:
+				_social_time = 1.6
+				blocker._social_time = 1.6
+				friend_touch.emit(_instance_id, blocker._instance_id)
 		_drag_blocked_contacts[contact_id] = blocker
 		set_contact_state(contact_id, true, blocker.get_hitbox_center_global())
 		blocker.set_contact_state(
@@ -670,10 +733,14 @@ func _update_drag_blocked_contacts(blockers: Array[PlantView]) -> void:
 				_instance_id if not _instance_id.is_empty() else str(get_instance_id()),
 				false,
 			)
+			other._partner_glow = false
 		_drag_blocked_contacts.erase(contact_id)
+	if _drag_blocked_contacts.is_empty():
+		_partner_glow = false
 
 
 func _clear_drag_blocked_contacts() -> void:
+	_partner_glow = false
 	for contact_id in _drag_blocked_contacts.keys():
 		var other: PlantView = _drag_blocked_contacts[contact_id]
 		set_contact_state(contact_id, false)
@@ -682,6 +749,7 @@ func _clear_drag_blocked_contacts() -> void:
 				_instance_id if not _instance_id.is_empty() else str(get_instance_id()),
 				false,
 			)
+			other._partner_glow = false
 	_drag_blocked_contacts.clear()
 
 

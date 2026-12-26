@@ -106,7 +106,7 @@ msgid "UI_SELL_PRICE"
 msgstr "Sell • %d"
 
 msgid "UI_NEED_COINS"
-msgstr "Need %d"
+msgstr "Price %d"
 
 msgid "UI_SUMMARY_WIDE"
 msgstr "%d coins\n%d / %d plants"
@@ -214,7 +214,7 @@ msgid "STAGE_OLD"
 msgstr "Old"
 
 msgid "TOAST_NEW_DISCOVERY"
-msgstr "New discovery: %s"
+msgstr "Discovered %s!"
 
 msgid "TOAST_AWAY_CHANGED"
 msgstr "The garden changed while you were away"
@@ -640,7 +640,7 @@ msgid "BIRTH_RECOVERY"
 msgstr "Garden helper"
 
 msgid "J_STATUS"
-msgstr "Age %s  ·  Wetness %d%%"
+msgstr "Age %s"
 
 msgid "J_GROW_TIME"
 msgstr "Adult in %s"
@@ -700,10 +700,10 @@ msgid "CLUE_PAIR_WATER"
 msgstr "Pair is %s  ·  Aim for %s"
 
 msgid "CLUE_MATCH"
-msgstr "Conditions look good for a new arrival"
+msgstr "Ready  ·  Next try in %s"
 
 msgid "CLUE_MATCH_PAIR"
-msgstr "This pair could surprise you"
+msgstr "Pair ready  ·  Try in %s"
 
 msgid "PHOTO_MODE"
 msgstr "Open camera"
@@ -791,3 +791,201 @@ msgstr "Try Water  ·  First visitor in %s"
 
 msgid "GUIDE_FIRST_MEET"
 msgstr "Tap a friend  ·  First visitor in %s"
+
+msgid "CARE_SIP"
+msgstr "Small pour"
+
+msgid "CARE_DEW"
+msgstr "Dew"
+
+msgid "DEW_HINT"
+msgstr "Collect a dewdrop left by a new friend."
+
+msgid "DEW_FOUND"
+msgstr "You caught a dewdrop!"
+
+msgid "COIN_GAIN"
+msgstr "+%d coins"
+
+msgid "CARE_SMALL"
+msgstr "A little sprinkle"
+
+msgid "PAIR_YOUNG"
+msgstr "Friends first! Grown in %s"
+
+msgid "PAIR_FIRST"
+msgstr "First baby in %s"
+
+msgid "PAIR_NEXT"
+msgstr "Pair chance in %s"
+
+msgid "WELCOME_CLUE"
+msgstr "Forest friend invited"
+
+msgid "GUIDE_FIRST_PET"
+msgstr "Hold to pet  ·  Visitor in %s"
+
+msgid "GUIDE_FIRST_PAIR"
+msgstr "Drag two together  ·  Visitor in %s"
+
+msgid "GUIDE_VISITOR"
+msgstr "Next visitor chance in %s"
+
+msgid "GUIDE_LATE"
+msgstr "Water to invite a forest friend"
+
+msgid "BIRTH_CELEBRATE"
+msgstr "A baby joined the family!"
+
+msgid "GROW_CELEBRATE"
+msgstr "All grown up  ·  %d"
+
+msgid "INTRO_RECIPE"
+msgstr "Your first full pour in the Forest invites a leafy visitor, even at night."
+
+msgid "J_JOURNEY"
+msgstr "My journey"
+
+msgid "GOAL_WALLET"
+msgstr "Garden coins  ·  %d"
+
+msgid "GOAL_GUIDE"
+msgstr "Each new variety earns %d coins. Collect dew from arrivals or try a small goal below."
+
+msgid "GOAL_CHAPTERS"
+msgstr "Collection milestones"
+
+msgid "GOAL_DISCOVER"
+msgstr "Discover your first new variety"
+
+msgid "GOAL_GARDEN"
+msgstr "Open a second garden"
+
+msgid "GOAL_FIVE"
+msgstr "Meet five varieties"
+
+msgid "GOAL_COMPLETE"
+msgstr "Complete the collection"
+
+msgid "GOAL_TRAITS"
+msgstr "Find all three rare markings"
+
+msgid "GOAL_CARE"
+msgstr "Care rewards  ·  Earn each once"
+
+msgid "GOAL_ADULT"
+msgstr "Raise a blob to adulthood"
+
+msgid "GOAL_PET"
+msgstr "Hold a friend to pet it"
+
+msgid "GOAL_PHOTO"
+msgstr "Take your first garden photo"
+
+msgid "GOAL_FAMILY"
+msgstr "Welcome a pair’s first baby"
+
+msgid "GOAL_NIGHT"
+msgstr "Grow a nighttime mutation"
+
+msgid "GOAL_GRANDCHILD"
+msgstr "Raise a third generation"
+
+msgid "GOAL_DONE"
+msgstr "Done"
+
+msgid "GOAL_OPEN"
+msgstr "Open"
+
+msgid "PET_TIP"
+msgstr "Hold this friend in the jar to pet them."
+
+msgid "PERSONALITY_SLEEPY"
+msgstr "Sleepy"
+
+msgid "PERSONALITY_CURIOUS"
+msgstr "Curious"
+
+msgid "PERSONALITY_PLAYFUL"
+msgstr "Playful"
+
+msgid "PERSONALITY_SHY"
+msgstr "Shy"
+
+msgid "PERSONALITY_AFFECTIONATE"
+msgstr "Cuddly"
+
+msgid "QUIRK_SLEEPY"
+msgstr "Naps in the sunlight."
+
+msgid "QUIRK_CURIOUS"
+msgstr "Watches every drop fall."
+
+msgid "QUIRK_PLAYFUL"
+msgstr "Hops just for fun."
+
+msgid "QUIRK_SHY"
+msgstr "Blushes at a gentle touch."
+
+msgid "QUIRK_AFFECTIONATE"
+msgstr "Leans in close to friends."
+
+msgid "PET_SLEEPY"
+msgstr "A sleepy little stretch"
+
+msgid "PET_CURIOUS"
+msgstr "A curious peek at your hand"
+
+msgid "PET_PLAYFUL"
+msgstr "That tickles!"
+
+msgid "PET_SHY"
+msgstr "Two rosy cheeks!"
+
+msgid "PET_AFFECTIONATE"
+msgstr "A little nuzzle"
+
+msgid "NEED_MORE"
+msgstr "%d short"
+
+msgid "FIND_CLUE"
+msgstr "Next clue"
+
+msgid "J_WETNESS"
+msgstr "Wetness"
+
+msgid "J_FIRST_PAIR"
+msgstr "With %s  ·  First baby in %s"
+
+msgid "GUIDE_FIRST_DRAG"
+msgstr "Try dragging a friend  ·  Visitor in %s"
+
+msgid "J_MORE_WATER"
+msgstr "Add a full pour in the Forest"
+
+msgid "PINNED_SHORT"
+msgstr "Pinned clue"
+
+msgid "GOAL_CARE_HINT"
+msgstr "Tap your coins to see how to earn more."
+
+msgid "COIN_GAIN_ONE"
+msgstr "+%d coin"
+
+msgid "PHOTO_FINDS"
+msgstr "Earn %d coins the first time you photograph each special variety. Collected %d / %d."
+
+msgid "J_FORECAST"
+msgstr "%s for about %s"
+
+msgid "J_MOISTURE"
+msgstr "Jar moisture  ·  %s"
+
+msgid "GUIDE_FIRST_READY"
+msgstr "Watch for sparkles  ·  Visitor in %s"
+
+msgid "PAIR_TOO_LATE"
+msgstr "Try younger adults"
+
+msgid "J_TOO_LATE"
+msgstr "With %s  ·  One of you will become an elder before the next chance."
