@@ -325,7 +325,7 @@ msgid "PLANT_TINY_GARDENER_NAME"
 msgstr "Tiny Gardener"
 
 msgid "PLANT_TINY_GARDENER_DESCRIPTION"
-msgstr "A squat helper with a sun hat and a very small watering can."
+msgstr "A little helper in a green scarf who sprinkles water on friends."
 
 msgid "PLANT_TINY_GARDENER_HINT"
 msgstr "A Common friend and a Blush friend may share a balanced window secret."
@@ -385,13 +385,13 @@ msgid "JAR_DEFAULT_GLASS_NAME"
 msgstr "Clear Glass Jar"
 
 msgid "JAR_DEFAULT_GLASS_DESCRIPTION"
-msgstr "A clear, roomy home with neutral ecology modifiers."
+msgstr "Clear glass welcomes more wild visitors."
 
 msgid "JAR_MOSS_GLASS_NAME"
 msgstr "Moss-Tinted Jar"
 
 msgid "JAR_MOSS_GLASS_DESCRIPTION"
-msgstr "A larger moss-tinted jar that holds moisture a little longer."
+msgstr "A roomy nursery for pairs. Water lingers in the moss."
 
 msgid "ENV_FOREST_NAME"
 msgstr "Forest"
@@ -406,7 +406,7 @@ msgid "ENV_INDOOR_WINDOW_NAME"
 msgstr "Window Nook"
 
 msgid "ENV_INDOOR_WINDOW_DESCRIPTION"
-msgstr "A sheltered sill wrapped in warm household light."
+msgstr "Pairs thrive on this warm, quick-drying sill."
 
 msgid "ENV_INDOOR_WINDOW_WEATHER"
 msgstr "Sheltered"
@@ -415,7 +415,376 @@ msgid "ENV_RAINFOREST_NAME"
 msgstr "Rainforest"
 
 msgid "ENV_RAINFOREST_DESCRIPTION"
-msgstr "A humid green canopy where water lingers."
+msgstr "Slow to dry. Try Wet or Submerged for rare varieties."
 
 msgid "ENV_RAINFOREST_WEATHER"
 msgstr "Humid"
+
+msgid "CLUE_PIN"
+msgstr "Pin clue"
+
+msgid "CLUE_DROP"
+msgstr "Unpin clue"
+
+msgid "BLOB_FAVORITED"
+msgstr "Favorite"
+
+msgid "MOD_EVAPORATION"
+msgstr "Evaporation %+d%%"
+
+msgid "MOD_SPAWN"
+msgstr "Arrivals %+d%%"
+
+msgid "MOD_REPRODUCTION"
+msgstr "Pair success %+d%%"
+
+msgid "MOD_MUTATION"
+msgstr "Mutation %+d%%"
+
+msgid "J_BOOK"
+msgstr "Garden journal"
+
+msgid "J_BUTTON"
+msgstr "Journal"
+
+msgid "J_WELCOME"
+msgstr "Welcome back"
+
+msgid "J_KICKER"
+msgstr "GARDEN %d   /   %s"
+
+msgid "J_NOTES"
+msgstr "Notes"
+
+msgid "J_GARDENS"
+msgstr "Gardens"
+
+msgid "J_SANCTUARY"
+msgstr "Sanctuary"
+
+msgid "J_PHOTOS"
+msgstr "Photos"
+
+msgid "J_NEWS"
+msgstr "Since your last look"
+
+msgid "J_ARRIVED"
+msgstr "New arrivals %d"
+
+msgid "J_GREW"
+msgstr "Grown up %d"
+
+msgid "J_AGED"
+msgstr "New elders %d"
+
+msgid "J_FOUND"
+msgstr "Discovered %s"
+
+msgid "J_READ"
+msgstr "Mark as read"
+
+msgid "J_FIND"
+msgstr "A little garden experiment"
+
+msgid "J_START"
+msgstr "Water once for moist soil. Bring two adults together and look for a heart. Your jar keeps growing while you’re away."
+
+msgid "J_CLUES"
+msgstr "Find a clue in the collection"
+
+msgid "J_PROGRESS"
+msgstr "Discovered %d of %d varieties"
+
+msgid "J_TRAITS"
+msgstr "Rare markings found   %d / %d"
+
+msgid "J_REWARDS"
+msgstr "See garden rewards"
+
+msgid "J_RESIDENTS"
+msgstr "In this jar"
+
+msgid "J_CURRENT"
+msgstr "Garden %d  ·  %s"
+
+msgid "J_SEPARATE"
+msgstr "Each garden grows on its own. Coins, purchases and discoveries follow you."
+
+msgid "J_OTHER"
+msgstr "Garden %d  ·  %s  ·  %d residents"
+
+msgid "J_OTHER_NEWS"
+msgstr "Something has changed in your other garden."
+
+msgid "J_VISIT"
+msgstr "Visit garden %d"
+
+msgid "J_OPEN"
+msgstr "Start a second garden"
+
+msgid "J_LOCK"
+msgstr "Discover more varieties to open a second garden   %d / %d"
+
+msgid "J_TRIMS"
+msgstr "Jar decorations   %d / %d varieties"
+
+msgid "TRIM_PLAIN"
+msgstr "Plain glass"
+
+msgid "TRIM_DAISIES"
+msgstr "Daisy chain"
+
+msgid "TRIM_LANTERNS"
+msgstr "Honey lanterns"
+
+msgid "TRIM_STARS"
+msgstr "Starlight garland"
+
+msgid "TRIM_ACTIVE"
+msgstr "%s  ·  In use"
+
+msgid "TRIM_LOCK"
+msgstr "%s  ·  Find %d varieties"
+
+msgid "J_AMBIENCE"
+msgstr "Garden sounds"
+
+msgid "J_MUTE"
+msgstr "Mute sounds"
+
+msgid "J_UNMUTE"
+msgstr "Turn on sounds"
+
+msgid "J_SANCTUARY_COUNT"
+msgstr "Resting here   %d"
+
+msgid "J_REST"
+msgstr "Move an elder here to make room in your jar. They’ll stay here for good, and you can visit anytime."
+
+msgid "J_RETIRED"
+msgstr "In the sanctuary"
+
+msgid "J_RETIRE_INFO"
+msgstr "This move is permanent. Your elder stays in the family tree and can be visited here. You won’t receive coins."
+
+msgid "J_RETIRE"
+msgstr "Move to sanctuary"
+
+msgid "J_CONFIRM"
+msgstr "Confirm permanent move"
+
+msgid "J_ANCESTOR"
+msgstr "Former resident"
+
+msgid "J_BACK"
+msgstr "Back"
+
+msgid "J_OLDER"
+msgstr "Older"
+
+msgid "J_NEWER"
+msgstr "Newer"
+
+msgid "J_NAME"
+msgstr "Give me a name"
+
+msgid "J_SAVE_NAME"
+msgstr "Save name"
+
+msgid "J_FAVORITE"
+msgstr "Favorite and protect from sale"
+
+msgid "J_UNFAVORITE"
+msgstr "Remove from favorites"
+
+msgid "J_RARE"
+msgstr "Rare marking  ·  %s"
+
+msgid "TRAIT_STAR"
+msgstr "Peach star"
+
+msgid "TRAIT_DEWDROP"
+msgstr "Glass bead"
+
+msgid "TRAIT_GOLD_DUST"
+msgstr "Gold freckles"
+
+msgid "J_FAMILY"
+msgstr "Family tree"
+
+msgid "J_PARENTS"
+msgstr "Parents"
+
+msgid "J_CHILDREN"
+msgstr "Children"
+
+msgid "J_BIRTH"
+msgstr "%s in %s  ·  %s  ·  %d%% water"
+
+msgid "BIRTH_INITIAL"
+msgstr "First friend"
+
+msgid "BIRTH_PURCHASE"
+msgstr "Joined you"
+
+msgid "BIRTH_REPRODUCTION"
+msgstr "Born"
+
+msgid "BIRTH_ENVIRONMENTAL"
+msgstr "Appeared"
+
+msgid "BIRTH_RECOVERY"
+msgstr "Garden helper"
+
+msgid "J_STATUS"
+msgstr "Age %s  ·  Wetness %d%%"
+
+msgid "J_GROW_TIME"
+msgstr "Adult in %s"
+
+msgid "J_ELDER"
+msgstr "This elder has finished breeding."
+
+msgid "J_RESTING"
+msgstr "This friend has finished raising a family."
+
+msgid "J_LIMIT"
+msgstr "More children possible   %d"
+
+msgid "J_PAIRING"
+msgstr "With %s  ·  Next chance in %s"
+
+msgid "J_HOURS"
+msgstr "%dh %dm"
+
+msgid "J_MINUTES"
+msgstr "%dm"
+
+msgid "J_SECONDS"
+msgstr "%ds"
+
+msgid "CLUE_TITLE"
+msgstr "Pinned clue"
+
+msgid "CLUE_PLACE"
+msgstr "Move to %s in Stall › Customize"
+
+msgid "CLUE_FULL"
+msgstr "Make room for a new arrival"
+
+msgid "CLUE_PARENTS"
+msgstr "Pair adults    %s"
+
+msgid "CLUE_PAIR"
+msgstr "Slide two adults together for a heart"
+
+msgid "CLUE_WAIT"
+msgstr "Let the new surroundings settle"
+
+msgid "CLUE_LIGHT_DAY"
+msgstr "Let the jar soak up daylight"
+
+msgid "CLUE_LIGHT_NIGHT"
+msgstr "Give it some time in moonlight"
+
+msgid "CLUE_LIGHT_BALANCED"
+msgstr "Aim for a mix of sun and moonlight"
+
+msgid "CLUE_WATER"
+msgstr "Jar is %s  ·  Aim for %s"
+
+msgid "CLUE_PAIR_WATER"
+msgstr "Pair is %s  ·  Aim for %s"
+
+msgid "CLUE_MATCH"
+msgstr "Conditions look good for a new arrival"
+
+msgid "CLUE_MATCH_PAIR"
+msgstr "This pair could surprise you"
+
+msgid "PHOTO_MODE"
+msgstr "Open camera"
+
+msgid "PHOTO_LOCAL"
+msgstr "Pictures stay on this device in your private garden album."
+
+msgid "PHOTO_DONE"
+msgstr "Done"
+
+msgid "PHOTO_TAKE"
+msgstr "Take photo"
+
+msgid "PHOTO_SAVED"
+msgstr "Saved in the journal album"
+
+msgid "PHOTO_ERROR"
+msgstr "Couldn’t open or save this photo"
+
+msgid "PHOTO_NUMBER"
+msgstr "Photo %d of %d"
+
+msgid "GUIDE_TAP"
+msgstr "Tap a friend  ·  Drag to move"
+
+msgid "GUIDE_GROWN"
+msgstr "Bring two adults together"
+
+msgid "GUIDE_NEWS"
+msgstr "Garden news  ·  Tap to see"
+
+msgid "GUIDE_PAIR"
+msgstr "Paired  ·  Next chance in %s"
+
+msgid "GUIDE_NEW"
+msgstr "New discovery  ·  Take a look"
+
+msgid "GUIDE_OTHER"
+msgstr "News from garden %d"
+
+msgid "GUIDE_PAGE"
+msgstr "Garden %d  ·  %s"
+
+msgid "GUIDE_PINNED"
+msgstr "Follow the clue in your journal"
+
+msgid "J_AWAY"
+msgstr "Away for %s"
+
+msgid "J_NEW_FRIEND"
+msgstr "Someone new is here"
+
+msgid "J_SHOW"
+msgstr "Show me in the jar"
+
+msgid "J_FULL"
+msgstr "Move an elder to the sanctuary or sell a resident at the stall. Favorites are safe from sale."
+
+msgid "J_OPEN_READY"
+msgstr "Your second garden is ready to open."
+
+msgid "J_NEXT"
+msgstr "Next reward   %s   ·   %d / %d varieties"
+
+msgid "J_SECOND"
+msgstr "Second garden"
+
+msgid "J_COMPLETE"
+msgstr "You’ve met every variety!"
+
+msgid "CLUE_CARE"
+msgstr "Light reflects the last %d hours here. Try a little water to raise moisture, or wait for it to dry. For a pair, water reaches the center most directly."
+
+msgid "J_NEW_TRIM"
+msgstr "Try your new decoration  ·  %s"
+
+msgid "J_FIRST"
+msgstr "Your first visitor will arrive in %s."
+
+msgid "J_NEXT_VISITOR"
+msgstr "Next chance of a wild visitor in %s."
+
+msgid "GUIDE_FIRST_WATER"
+msgstr "Try Water  ·  First visitor in %s"
+
+msgid "GUIDE_FIRST_MEET"
+msgstr "Tap a friend  ·  First visitor in %s"

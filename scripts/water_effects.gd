@@ -6,6 +6,7 @@ const LEVEL_TWEEN_SECONDS: float = 0.45
 const POUR_SECONDS: float = 0.68
 const RIPPLE_SECONDS: float = 0.82
 const SURFACE_SEGMENTS: int = 28
+const GLASS_MASK := preload("res://scripts/water_glass.gdshader")
 
 @export_node_path("ColorRect") var back_water_path: NodePath
 @export_node_path("ColorRect") var front_water_path: NodePath
@@ -19,6 +20,10 @@ var _pour_elapsed: float = POUR_SECONDS
 var _wave_elapsed: float = 0.0
 var _ripples: Array[float] = []
 var _initialized: bool = false
+var _glass: Panel
+var _mask: ShaderMaterial
+var _surface_left := 0.0
+var _surface_right := 0.0
 
 
 func _ready() -> void:
@@ -27,6 +32,19 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_level_to_layers()
 	set_process(true)
+
+
+## Extend the artwork past the plant movement limits while keeping the surface
+## exactly at the simulator's normalized height in PlantBounds.
+func fit_glass(glass: Panel) -> void:
+	_glass = glass
+	_mask = ShaderMaterial.new()
+	_mask.shader = GLASS_MASK
+	_front_water.material = _mask
+	_back_water.material = _mask
+	resized.connect(_apply_level_to_layers)
+	_glass.resized.connect(_apply_level_to_layers)
+	_apply_level_to_layers()
 
 
 func set_level(level: float, animate: bool = true) -> void:
@@ -83,6 +101,28 @@ func _apply_level_to_layers() -> void:
 			continue
 		layer.anchor_top = surface_anchor
 		layer.offset_top = 0.0
+	_surface_left = 0.0
+	_surface_right = size.x
+	if _glass == null:
+		return
+	var style := _glass.get_theme_stylebox("panel") as StyleBoxFlat
+	var inset := 4.0
+	var radius := maxf(0.0, style.corner_radius_bottom_left - inset)
+	var origin := get_global_position() - _glass.get_global_position()
+	var bottom := _glass.size.y - inset - origin.y - size.y
+	var height := _visual_level * size.y + bottom
+	var width := _glass.size.x - 2.0 * inset
+	_mask.set_shader_parameter(&"pool_size", Vector2(width, height))
+	_mask.set_shader_parameter(&"radius", radius)
+	for layer in [_back_water, _front_water]:
+		layer.offset_left = inset - origin.x
+		layer.offset_right = _glass.size.x - inset - origin.x - size.x
+		layer.offset_bottom = bottom
+		layer.self_modulate.a = smoothstep(0.0, 0.025, _visual_level)
+	var edge := radius - sqrt(maxf(0.0, radius * radius - pow(maxf(0.0, radius - height), 2.0)))
+	_surface_left = inset - origin.x + edge
+	_surface_right = inset - origin.x + width - edge
+	queue_redraw()
 
 
 func _process(delta: float) -> void:
@@ -112,12 +152,22 @@ func _draw_surface(surface_y: float) -> void:
 	var points := PackedVector2Array()
 	for segment in range(SURFACE_SEGMENTS + 1):
 		var ratio := float(segment) / float(SURFACE_SEGMENTS)
-		var x := ratio * size.x
+		var x := lerpf(_surface_left, _surface_right, ratio)
 		var wave := sin(ratio * TAU * 2.0 + _wave_elapsed * 3.1) * 2.1
 		wave += sin(ratio * TAU * 3.0 - _wave_elapsed * 2.2) * 0.9
 		points.append(Vector2(x, surface_y + wave))
-	draw_polyline(points, Color(0.82, 0.97, 1.0, 0.92), 4.0, true)
-	draw_polyline(points, Color(0.24, 0.61, 0.75, 0.72), 1.6, true)
+	var opacity := smoothstep(0.0, 0.025, _visual_level)
+	draw_polyline(points, Color(0.82, 0.97, 1.0, opacity * 0.92), 4.0, true)
+	draw_polyline(points, Color(0.24, 0.61, 0.75, opacity * 0.72), 1.6, true)
+	# A few air bubbles rise near the glass, clear of the faces.
+	for i in 8:
+		var phase := fposmod(_wave_elapsed * (0.12 + 0.012 * i) + i * 0.37, 1.0)
+		var offset := 17 + 5 * sin(_wave_elapsed + i) + 4 * (i % 3)
+		var x := _surface_left + offset if i % 2 == 0 else _surface_right - offset
+		var y := lerpf(size.y - 6, surface_y + 6, phase)
+		if y > surface_y + 5:
+			var alpha := opacity * sin(phase * PI) * 0.53
+			draw_arc(Vector2(x, y), 2.5 + i % 4, 0, TAU, 16, Color(0.92, 1, 1, alpha), 1.5, true)
 
 
 func _draw_ripples(surface_y: float) -> void:

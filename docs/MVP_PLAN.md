@@ -46,7 +46,7 @@ Implemented:
 - responsive portrait main screen,
 - five initial common blob plants,
 - touch/mouse plant dragging,
-- Water and Stall actions,
+- Water, Journal and Stall actions,
 - safe-area-aware UI,
 - modern shared Theme and responsive HUD/action dock,
 - production-prototype blob artwork and layered environment art.
@@ -123,7 +123,7 @@ Remaining:
 
 ## Phase 5 — Automatic Generation + Visible Mutation
 
-**Status: Substantially implemented**
+**Status: Implemented**
 
 Implemented:
 
@@ -136,12 +136,12 @@ Implemented:
 - exact day/night duration calculation across arbitrary elapsed intervals,
 - ten prototype variants using seven silhouette families,
 - nine non-base prototype mutation recipes,
-- discovery registration on successful mutation.
+- a one-time welcome arrival for a new garden, a slower repeat schedule, longer adulthood and spaced placement,
+- recent light and watering profiles, recipe-specific rarity and visible collectible markings,
+- mystery silhouettes, pinnable clues, pairing hearts and time to the next attempt,
+- return notes with new discoveries, growth and inspectable arrivals.
 
-Remaining:
-
-- continued recipe/balance iteration through playtesting,
-- additional variants only when they improve the core loop rather than increasing content count for its own sake.
+The current nine recipes are reachable in both jars. Keep the ten authored varieties for this MVP. Further variants should answer a need found in playtesting.
 
 ## Phase 6 — Collection + Stall + Economy
 
@@ -159,6 +159,7 @@ Implemented:
 - buying only discovered plant types,
 - local coin persistence,
 - jar/environment purchase and selection,
+- names, protected favorites, linked family pages and permanent sanctuary retirement,
 - persistence/reload integration tests,
 - ecology-recovery safeguards preventing a permanently empty jar or free-plant coin exploit.
 
@@ -168,22 +169,20 @@ Remaining:
 
 ## Phase 7 — Expanded Environments and Jars
 
-**Status: Partial**
+**Status: Implemented**
 
-Already implemented:
+The MVP retains two jars and three places. Clear glass favors natural visitors, while the larger moss nursery favors pairs and holds water longer. Forest, Window Nook and Rainforest differ in evaporation, breeding or mutation opportunities, recipes, local ambience and light effects. The stall shows the jar or place and the trade-offs before purchase.
 
-- 2 selectable jars,
-- 3 selectable environments: Forest, Window Nook, Rainforest,
-- environment far/mid/front artwork plus thumbnails,
-- jar/environment prototype modifiers,
-- environment-specific mutation recipes,
-- production-prototype art manifest and deterministic asset preparation.
+The journal adds three collection decorations, an unlockable second garden that grows alongside the first, and a private local photo album. These give the existing varieties and places further uses. No additional biome or jar material is planned until player feedback identifies a missing choice.
 
-Remaining:
+### Balance checks for Phases 5 and 7
 
-- decide whether additional jars/environments materially improve the MVP,
-- add content only after core-loop playtesting indicates a need,
-- refine environment/jar identity and balancing.
+These are deterministic simulation samples with the prototype Resources. They measure outcomes, while player enjoyment still needs human playtesting.
+
+- **First visit.** In 1,000 new clear forest jars starting at noon plus offsets of 0–999 seconds, one pour and no dragging gave six residents after one hour. 338 found Leaf Cap. After eight hours the mean was 7.68 residents, with no full or entirely old jars. At 24 hours, 423 were full and 36 contained only elders. Check how daily visitors use the sanctuary and market.
+- **Discovery.** Across 180 starting seconds per recipe and jar, each of the nine recipes produced a discovery under matching care. The setup follows `_try_recipe` in `tests/living_garden_tests.gd`. Glow Pod appeared in 13 of 180 targeted trials in each jar. A recipe's weight alone could not control rarity when it was the sole match.
+- **Jars and places.** In 200 starts per combination at 09:00 plus offsets of 0–199 seconds, with one pour and the same pair together, 11.5–16.5% of clear jars filled within eight hours. No moss jars filled. Forest visitors averaged 2.77 in clear glass and 2.23 in moss. A single pour yielded no rainforest discoveries in this sample, so the stall points players toward deeper water.
+- **Mobile interaction.** The Android emulator exercised actual touch input, cold restart, welcome, pairing, favorites, photos and system Back. It used the OpenGL fallback because the emulator's Vulkan queue failed to present. Desktop rendering used the Mobile renderer. Physical iOS and Android testing remains open.
 
 ## Phase 8 — Real Weather
 
@@ -205,7 +204,7 @@ Do not add an external weather API before those decisions.
 
 The project is no longer waiting for core systems to be built. Near-term work should favor:
 
-1. playtesting the care → wait → discovery loop,
+1. watching first-time and daily players use the care → wait → discovery loop,
 2. tuning lifecycle/water/spawn/reproduction/mutation/economy values,
 3. presentation and interaction polish,
 4. real-device mobile validation,

@@ -28,7 +28,8 @@ Player input / lifecycle callbacks
  static content + prototype balance
 
 Presentation:
-PlantView / StallPanel / WaterEffects / scenes / Theme / localization
+PlantView / StallPanel / GardenJournal / GardenAlbum / JarDetails
+GardenLight / GardenAudio / WaterEffects / Theme / localization
 ```
 
 The important architectural property is that deterministic domain simulation can run without depending on live UI physics or arbitrary global state.
@@ -42,7 +43,9 @@ Responsibilities include:
 - initialize/load `GameState`,
 - request offline/foreground advancement through `GardenSimulator`,
 - autosave and pause/resume handling,
-- wire Water and Stall actions,
+- wire Water, Journal, Stall, photo and inspection actions,
+- advance the visible and inactive gardens to the same checkpoint, then order shared discoveries by birth time,
+- present unread news on a return, coordinate modal input and handle Android Back once per gesture,
 - synchronize runtime plant state to `PlantView` instances,
 - persist drag results,
 - handle buy/sell/jar/environment actions,
@@ -66,6 +69,8 @@ Current responsibilities include:
 - pooled water level,
 - coins and discovered variants,
 - active/owned jars and environments,
+- per-garden visitors, unread growth, discoveries, pinned clue, decoration, sanctuary and retained family links,
+- shared wallet, collection, markings, purchases and audio preference,
 - environmental spawn schedule,
 - reproduction-pair progress,
 - current-environment jar cultivation history,
@@ -73,7 +78,9 @@ Current responsibilities include:
 - serialization/deserialization,
 - schema migration and structural validation.
 
-`PlantState` owns per-plant runtime/persisted data such as lifecycle age, normalized position, wetness, reproduction counts, birth context, parent context, lifetime cultivation history, and current-environment cultivation history.
+Schema 5 stores the current garden at the root. When unlocked, `other_garden` contains only the second set of local fields. The active object holds the only link. `visit_other_garden` transfers ownership, copies scalar preferences and coins, and shares collection and purchase arrays. Each garden has its own spawn schedule, RNG, stable ID prefix and simulation checkpoint. `order_new_discoveries` credits the earliest birth across both gardens, breaking simultaneous ties by stable ID. Version 4 migration preserves existing exposure, RNG and schedules. Older supported versions follow their original migration path. Only a new garden receives an opening guarantee.
+
+`PlantState` owns age, normalized position, wetness, name, favorite flag, marking, reproduction counts, birth and parent context, lifetime and current-place exposure, and recent water history. A retired elder stays in the sanctuary. Sold parent snapshots are retained only along live or retired family lines. They consume neither active capacity nor simulation time.
 
 ### Invariant
 
@@ -107,7 +114,7 @@ A long offline advance and equivalent smaller foreground advances should produce
 
 ### Geometry without runtime physics
 
-Visible plant hitboxes are authored through `PlantVisualDefinition`. Reproduction reconstructs equivalent deterministic convex geometry in canonical jar coordinates rather than requiring live `Area2D` physics during offline simulation.
+Visible plant hitboxes are authored through `PlantVisualDefinition`. Reproduction reconstructs equivalent deterministic convex geometry in canonical jar coordinates rather than requiring live `Area2D` physics during offline simulation. The live view projects this geometry into the actual bounds. The same small edge tolerance applies to contact after drag resolution and to the offline solver. `get_eligible_pairs` supplies rings, inspection and clue matching. `refresh_pairs` also drops stale progress when a pair separates or a jar fills.
 
 ## `ContentCatalog` — Static Content Registry
 
@@ -132,8 +139,9 @@ Stable IDs matter because save data and recipes refer to them.
 - water and evaporation behavior,
 - day/night boundaries/modifiers,
 - reproduction timing/chance/limits,
-- environmental spawn timing/chance,
-- mutation chance/classification thresholds,
+- opening arrival, environmental spawn timing, chance and placement sampling,
+- mutation chance, recent care, light classification and rare markings,
+- collection goals for decorations and the second garden,
 - data-driven mutation recipes,
 - initial economy values.
 
@@ -153,9 +161,12 @@ A recipe can constrain:
 - light profile,
 - water/moisture/submersion profile,
 - required parent variants,
-- weighted selection.
+- weighted selection between matching recipes,
+- a separate expression chance, which also works for a single eligible recipe.
 
-Cultivation profiles are derived from accumulated current-environment history. Natural spawning uses jar-level history; reproduction uses the two parents' profiles.
+Natural births use the jar profile. Reproduction averages the two settled parent profiles. `WaterMemory` accumulates exact integrals for the current watering cycle independently of the full history. A pour or place change resets the cycle. Older saves fall back to the recorded history until a new cycle begins. Recent light is calculated over a bounded interval of the current place with the saved timezone bias. No per-second history buffer is needed.
+
+`recipe_gap` is shared by selection and `clue_for`. It reports the next unmet requirement. A matching clue has no side effects and consumes no RNG.
 
 ## `LocalSave` — Persistence Boundary
 
@@ -173,7 +184,7 @@ Current behavior includes:
 
 UI controllers should not recreate ad-hoc save-file logic.
 
-Tests use isolated temporary filesystem paths rather than relying on production `user://` state.
+Tests and headless main-scene smoke runs use isolated temporary save paths. The photo album is stored separately from the JSON and its backup.
 
 ## `PlantView` — Plant Presentation and Interaction
 
@@ -187,10 +198,12 @@ Responsibilities include:
 - lifecycle scale/motion presentation,
 - wetness presentation,
 - authored convex hitbox creation,
-- mouse/touch drag handling,
+- mouse/touch tap and drag separation, with the original center retained until initial layout,
 - drag collision resolution,
 - contact squeeze/tilt/rebound feedback,
 - exposing stable collision geometry.
+
+`plant_face.gdshader` animates authored facial landmarks and masks locked collection portraits. `PlantAccents` paints the markings, sleep bubbles, favorites, water reactions and glints. Each plant's phase derives from its ID, independent of gameplay RNG.
 
 Visual-only animation must not mutate persisted plant positions.
 
@@ -201,7 +214,7 @@ Collection/Buy/Sell previews intentionally reuse the same plant presentation pat
 This Resource owns replaceable presentation data for a plant variant:
 
 - optional back/main/front textures,
-- visual offset/scale,
+- visual offset/scale and face landmarks in source pixels,
 - hitbox size/offset or authored convex polygon,
 - lifecycle presentation scales,
 - lifecycle motion periods,
@@ -223,6 +236,12 @@ It receives current state/catalog/tuning through refresh calls and emits request
 
 Preserve the existing public signals when changing stall presentation unless an explicit API change is required.
 
+## Journal, jar and photography
+
+- `GardenJournal` renders return notes, live clue text, family links and names, garden rewards, the sanctuary and paginated photos. It emits requests to the main controller. The journal reuses `PlantView` for portraits.
+- `JarDetails` draws the simulator's eligible pairs and progress, jar trim, decorations and miniature jar previews in the stall.
+- `GardenAlbum` captures a rendered viewport after hiding UI for one frame. It owns local PNG storage and enumeration in the save's sibling `_photos` directory. Each save path has its own album. Both gardens in one save use it.
+
 ## Water Presentation
 
 Simulation water remains lightweight scalar state. Presentation is deliberately richer.
@@ -232,7 +251,7 @@ Simulation water remains lightweight scalar state. Presentation is deliberately 
 - smoothed visual water-level targeting,
 - animated surface line,
 - pour stream/drops,
-- ripples.
+- ripples, edge bubbles and the shared `water_glass.gdshader` mask for both layers.
 
 The main scene has both rear and translucent foreground water layers so plant portions can visually read as submerged. Presentation must follow simulation state; it must not become a second gameplay state source.
 
@@ -246,7 +265,7 @@ Current environments:
 - Window Nook,
 - Rainforest.
 
-Each production-prototype environment has far, mid, front, and thumbnail textures. Night presentation is handled by Godot-side tint/presentation rather than requiring duplicate night raster sets.
+Each environment has far, mid, front and thumbnail textures, plus a local ambience loop. `GardenLight` adds tint, moonlight, motes, shafts of light or rain from the selected style and local light state. `GardenAudio` handles the selected loop, pour and discovery cues, mute and app suspension. Neither presentation system changes simulated water, weather or time.
 
 Art provenance and deterministic preparation details belong in `assets/ART_ASSET_MANIFEST.md`.
 
@@ -270,8 +289,10 @@ Canonical suites currently include:
 - `tests/environment_provider_tests.gd` — environment/time calculations.
 - `tests/phase2_tests.gd` — lifecycle, state/save/migration, recovery, input basics; historical filename retained for now.
 - `tests/mvp_simulation_tests.gd` — water, cultivation, reproduction, spawning, mutation, offline equivalence, serialization.
+- `tests/living_garden_tests.gd` — opening pacing, shipped recipe reachability, recent care, migration, family, shared unlocks and offline equivalence.
 - `tests/plant_visual_tests.gd` — layered/fallback visuals, hitbox/input geometry, drag collision, contact animation.
 - `tests/main_integration_tests.gd` — real main-scene flows, economy/customization, save/restart, safety/catch-up behavior.
+- `tests/journal_integration_tests.gd` — touch pairing, return and family navigation, protected sales, camera bounds, album, two-garden restart and discovery order.
 - `tests/main_visual_tests.gd` — responsive main UI, safe areas, art binding, localization, water presentation.
 - `tests/stall_ui_tests.gd` — stall navigation, cards, responsiveness, accessibility sizing, public signals.
 

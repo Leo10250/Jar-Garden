@@ -14,6 +14,7 @@ extends Resource
 @export_range(1, 1000, 1, "or_greater") var capacity: int = 10
 
 @export_group("Prototype Glass Palette (TBD)")
+@export var moss_trim: bool = false
 @export var glass_fill_color: Color = Color(0.78, 0.93, 0.96, 0.24)
 @export var glass_border_color: Color = Color(0.89, 0.98, 1.0, 0.82)
 

@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=34 format=3]
+[gd_resource type="Theme" load_steps=35 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-Regular.ttf" id="1_font_regular"]
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="2_font_semibold"]
@@ -340,9 +340,49 @@ content_margin_top = 10.0
 content_margin_right = 18.0
 content_margin_bottom = 10.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_name"]
+bg_color = Color(0.933, 0.957, 0.871, 1)
+content_margin_left = 14.0
+content_margin_right = 14.0
+border_width_bottom = 2
+border_color = Color(0.42, 0.63, 0.53, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
 [resource]
 default_font = ExtResource("1_font_regular")
 default_font_size = 18
+LineEdit/styles/normal = SubResource("StyleBox_name")
+LineEdit/styles/focus = SubResource("StyleBox_segment_focus")
+LineEdit/font_sizes/font_size = 21
+LineEdit/colors/font_color = Color(0.086, 0.227, 0.176, 1)
+LineEdit/colors/font_placeholder_color = Color(0.263, 0.388, 0.318, 1)
+LineEdit/colors/caret_color = Color(0.086, 0.227, 0.176, 1)
+JournalButton/base_type = &"Button"
+JournalButton/fonts/font = ExtResource("3_font_bold")
+JournalButton/font_sizes/font_size = 23
+JournalButton/styles/normal = SubResource("StyleBox_action_normal")
+JournalButton/styles/hover = SubResource("StyleBox_action_hover")
+JournalButton/styles/pressed = SubResource("StyleBox_action_pressed")
+JournalButton/styles/focus = SubResource("StyleBox_segment_focus")
+JournalButton/styles/disabled = SubResource("StyleBox_dock_disabled")
+GuideButton/base_type = &"Button"
+GuideButton/styles/normal = SubResource("StyleBox_hud_chip")
+GuideButton/styles/hover = SubResource("StyleBox_hud_chip")
+GuideButton/styles/pressed = SubResource("StyleBox_action_pressed")
+GuideButton/styles/focus = SubResource("StyleBox_segment_focus")
+GuideButton/fonts/font = ExtResource("2_font_semibold")
+GuideButton/font_sizes/font_size = 19
+JournalTitle/base_type = &"Label"
+JournalTitle/fonts/font = ExtResource("3_font_bold")
+JournalTitle/font_sizes/font_size = 24
+JournalTitle/colors/font_color = Color(0.086, 0.227, 0.176, 1)
+JournalBody/base_type = &"Label"
+JournalBody/fonts/font = ExtResource("2_font_semibold")
+JournalBody/font_sizes/font_size = 19
+JournalBody/colors/font_color = Color(0.226, 0.352, 0.279, 1)
 Label/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 Button/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 Button/colors/font_hover_color = Color(0.086, 0.227, 0.176, 1)

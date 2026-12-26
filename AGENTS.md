@@ -185,8 +185,8 @@ Both wrappers implement the same contract:
 1. Resolve Godot from `GODOT_BIN`, then PATH fallbacks.
 2. Import/parse the project headlessly.
 3. Read the shared `tools/test_suites.txt` inventory and run every listed standalone suite in order.
-4. Smoke-run the configured main scene headlessly.
-5. Return nonzero on any failure and print a concise PASS/FAIL summary.
+4. Smoke-run the configured main scene headlessly with an isolated temporary save.
+5. Check the per-step Godot log for engine, script and shader errors even when Godot exits zero. Return nonzero on any failure and print a concise PASS/FAIL summary.
 
 If Godot is installed somewhere not on PATH, set `GODOT_BIN` to the executable path. Do not claim validation passed if the command was not run successfully.
 

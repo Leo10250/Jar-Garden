@@ -1,6 +1,7 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/plant.gd" id="1_plant"]
+[ext_resource type="Script" path="res://scripts/plant_accents.gd" id="2_accents"]
 
 [sub_resource type="ConvexPolygonShape2D" id="ConvexPolygonShape2D_blob"]
 points = PackedVector2Array(-40, 28, -42, 12, -38, -8, -28, -24, -14, -33, 0, -36, 14, -33, 28, -24, 38, -8, 42, 12, 40, 28, 28, 35, -28, 35)
@@ -11,6 +12,11 @@ offset_right = 96.0
 offset_bottom = 88.0
 mouse_filter = 0
 script = ExtResource("1_plant")
+
+[node name="Accents" type="Node2D" parent="."]
+position = Vector2(48, 44)
+z_index = 1
+script = ExtResource("2_accents")
 
 [node name="Hitbox" type="Area2D" parent="."]
 position = Vector2(48, 44)

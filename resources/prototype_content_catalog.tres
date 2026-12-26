@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ContentCatalog" load_steps=53 format=3]
+[gd_resource type="Resource" script_class="ContentCatalog" load_steps=56 format=3]
 
 [ext_resource type="Script" path="res://scripts/content_catalog.gd" id="1_catalog"]
 [ext_resource type="Script" path="res://scripts/plant_variant_definition.gd" id="2_variant"]
@@ -28,9 +28,15 @@
 [ext_resource type="Texture2D" path="res://assets/environments/rainforest/front.png" id="rainforest_front"]
 [ext_resource type="Texture2D" path="res://assets/environments/rainforest/thumbnail.png" id="rainforest_thumbnail"]
 
+[ext_resource type="AudioStream" path="res://assets/audio/forest.ogg" id="forest_sounds"]
+[ext_resource type="AudioStream" path="res://assets/audio/window.ogg" id="window_sounds"]
+[ext_resource type="AudioStream" path="res://assets/audio/rain.ogg" id="rainforest_sounds"]
+
 [sub_resource type="Resource" id="PlantVisual_base_common"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_base_common")
+eye_centers = Vector4(188, 312, 327, 312)
+mouth_and_eye_radius = Vector3(256, 338, 21)
 visual_offset = Vector2(0, -8)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(80, 64)
@@ -60,6 +66,8 @@ young_buy_price = 6
 [sub_resource type="Resource" id="PlantVisual_leaf_cap"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_leaf_cap")
+eye_centers = Vector4(190, 301, 326, 301)
+mouth_and_eye_radius = Vector3(256, 326, 20)
 visual_offset = Vector2(0, -2)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(72, 78)
@@ -91,6 +99,8 @@ young_buy_price = 23
 [sub_resource type="Resource" id="PlantVisual_moss_cushion"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_moss_cushion")
+eye_centers = Vector4(195, 380, 315, 380)
+mouth_and_eye_radius = Vector3(254, 398, 17)
 visual_offset = Vector2(0, -21)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(84, 44)
@@ -122,6 +132,8 @@ young_buy_price = 20
 [sub_resource type="Resource" id="PlantVisual_moonbell"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_moonbell")
+eye_centers = Vector4(184, 319, 326, 319)
+mouth_and_eye_radius = Vector3(254, 342, 21)
 visual_offset = Vector2(0, -4)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(76, 72)
@@ -153,6 +165,8 @@ young_buy_price = 33
 [sub_resource type="Resource" id="PlantVisual_blush_color"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_blush_color")
+eye_centers = Vector4(188, 313, 327, 313)
+mouth_and_eye_radius = Vector3(255, 338, 21)
 visual_offset = Vector2(0, -8)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(80, 64)
@@ -184,6 +198,8 @@ young_buy_price = 15
 [sub_resource type="Resource" id="PlantVisual_tiny_gardener"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_tiny_gardener")
+eye_centers = Vector4(183, 228, 314, 228)
+mouth_and_eye_radius = Vector3(245, 255, 21)
 visual_offset = Vector2(0, -2)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(66, 80)
@@ -199,7 +215,7 @@ idle_squash_amount = 0.022
 script = ExtResource("2_variant")
 id = &"tiny_gardener"
 display_name = "Tiny Gardener"
-description = "A squat bean-shaped helper bundled in a soft hat and watering gear."
+description = "A little helper in a green scarf who sprinkles water on friends."
 display_name_key = &"PLANT_TINY_GARDENER_NAME"
 description_key = &"PLANT_TINY_GARDENER_DESCRIPTION"
 rarity = &"rare"
@@ -217,6 +233,8 @@ young_buy_price = 36
 [sub_resource type="Resource" id="PlantVisual_sunpatch"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_sunpatch")
+eye_centers = Vector4(206, 305, 288, 305)
+mouth_and_eye_radius = Vector3(246, 321, 14)
 visual_offset = Vector2(0, -2)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(44, 80)
@@ -248,6 +266,8 @@ young_buy_price = 26
 [sub_resource type="Resource" id="PlantVisual_rainbell"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_rainbell")
+eye_centers = Vector4(193, 308, 321, 308)
+mouth_and_eye_radius = Vector3(255, 332, 19)
 visual_offset = Vector2(0, -6)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(76, 72)
@@ -279,6 +299,8 @@ young_buy_price = 34
 [sub_resource type="Resource" id="PlantVisual_fern_curl"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_fern_curl")
+eye_centers = Vector4(199, 375, 302, 375)
+mouth_and_eye_radius = Vector3(250, 393, 15)
 visual_offset = Vector2(0, -2)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(76, 80)
@@ -310,6 +332,8 @@ young_buy_price = 40
 [sub_resource type="Resource" id="PlantVisual_glow_pod"]
 script = ExtResource("5_visual")
 main_texture = ExtResource("plant_glow_pod")
+eye_centers = Vector4(218, 190, 281, 207)
+mouth_and_eye_radius = Vector3(244, 211, 13)
 visual_offset = Vector2(0, -2)
 visual_scale = Vector2(0.2, 0.2)
 hitbox_size = Vector2(44, 80)
@@ -342,7 +366,7 @@ young_buy_price = 56
 script = ExtResource("3_jar")
 id = &"default_glass"
 display_name = "Clear Glass Jar"
-description = "Prototype/TBD default jar with neutral modifiers."
+description = "Clear glass welcomes natural arrivals and dries at the usual pace."
 display_name_key = &"JAR_DEFAULT_GLASS_NAME"
 description_key = &"JAR_DEFAULT_GLASS_DESCRIPTION"
 price = 0
@@ -350,23 +374,24 @@ capacity = 12
 glass_fill_color = Color(0.78, 0.93, 0.96, 0.24)
 glass_border_color = Color(0.89, 0.98, 1, 0.82)
 evaporation_modifier = 1.0
-spawn_modifier = 1.0
+spawn_modifier = 1.15
 reproduction_modifier = 1.0
 
 [sub_resource type="Resource" id="Jar_moss_glass"]
 script = ExtResource("3_jar")
 id = &"moss_glass"
 display_name = "Moss-Tinted Jar"
-description = "Prototype/TBD alternative jar for testing capacity and environment modifiers."
+description = "A roomy nursery for pairs, with slow evaporation and fewer natural arrivals."
 display_name_key = &"JAR_MOSS_GLASS_NAME"
 description_key = &"JAR_MOSS_GLASS_DESCRIPTION"
-price = 80
+price = 48
 capacity = 16
+moss_trim = true
 glass_fill_color = Color(0.64, 0.84, 0.7, 0.3)
 glass_border_color = Color(0.72, 0.92, 0.76, 0.86)
-evaporation_modifier = 0.85
-spawn_modifier = 1.05
-reproduction_modifier = 1.1
+evaporation_modifier = 0.75
+spawn_modifier = 0.8
+reproduction_modifier = 1.3
 
 [sub_resource type="Resource" id="Environment_forest"]
 script = ExtResource("4_environment")
@@ -379,6 +404,7 @@ far_texture = ExtResource("forest_far")
 mid_texture = ExtResource("forest_mid")
 front_texture = ExtResource("forest_front")
 thumbnail_texture = ExtResource("forest_thumbnail")
+ambience = ExtResource("forest_sounds")
 price = 0
 sky_color = Color(0.58, 0.76, 0.69, 1)
 ground_color = Color(0.24, 0.43, 0.29, 1)
@@ -402,40 +428,42 @@ far_texture = ExtResource("window_far")
 mid_texture = ExtResource("window_mid")
 front_texture = ExtResource("window_front")
 thumbnail_texture = ExtResource("window_thumbnail")
-price = 55
+ambience = ExtResource("window_sounds")
+price = 32
 sky_color = Color(0.83, 0.78, 0.67, 1)
 ground_color = Color(0.46, 0.34, 0.25, 1)
 accent_color = Color(0.91, 0.71, 0.44, 1)
 visual_style = &"indoor"
 local_weather_label = "Sheltered"
 weather_label_key = &"ENV_INDOOR_WINDOW_WEATHER"
-evaporation_modifier = 0.9
-spawn_modifier = 0.85
-reproduction_modifier = 1.05
-mutation_modifier = 0.9
+evaporation_modifier = 1.25
+spawn_modifier = 0.95
+reproduction_modifier = 1.25
+mutation_modifier = 1.1
 
 [sub_resource type="Resource" id="Environment_rainforest"]
 script = ExtResource("4_environment")
 id = &"rainforest"
 display_name = "Rainforest"
-description = "A humid, layered green refuge with rain-softened depth."
+description = "Slow to dry. Try wet or submerged conditions for rare varieties."
 display_name_key = &"ENV_RAINFOREST_NAME"
 description_key = &"ENV_RAINFOREST_DESCRIPTION"
 far_texture = ExtResource("rainforest_far")
 mid_texture = ExtResource("rainforest_mid")
 front_texture = ExtResource("rainforest_front")
 thumbnail_texture = ExtResource("rainforest_thumbnail")
-price = 130
+ambience = ExtResource("rainforest_sounds")
+price = 68
 sky_color = Color(0.38, 0.64, 0.5, 1)
 ground_color = Color(0.12, 0.33, 0.21, 1)
 accent_color = Color(0.52, 0.78, 0.38, 1)
 visual_style = &"rainforest"
 local_weather_label = "Humid"
 weather_label_key = &"ENV_RAINFOREST_WEATHER"
-evaporation_modifier = 0.7
-spawn_modifier = 1.2
-reproduction_modifier = 1.1
-mutation_modifier = 1.25
+evaporation_modifier = 0.6
+spawn_modifier = 1.05
+reproduction_modifier = 1.0
+mutation_modifier = 1.3
 
 [resource]
 script = ExtResource("1_catalog")

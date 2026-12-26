@@ -74,20 +74,9 @@ It should feel more like a tiny living collectible creature that happens to belo
 
 ### Expressions
 
-Cute facial expressions are part of the plant identity.
+Blobs blink, glance at a neighbor, yawn, and sometimes doze with bubbles at night. Young offspring lean toward a nearby parent. A pour brings out a happy bounce. Picking up and releasing a blob gives it a gentle squish and rebound. Tiny Gardeners sprinkle droplets and Glow Pods shine at night.
 
-Exact expression set is TBD.
-
-Possible states may later communicate:
-- neutral/content
-- happy
-- sleepy
-- uncomfortable
-- surprised
-
-These are not finalized mechanics.
-
-Do not implement an expression-state system unless explicitly requested.
+These gestures are visual. A sleeping blob still grows and can reproduce. A Gardener's droplets do not raise the water level.
 
 ### Mutations / Variants
 
@@ -128,7 +117,7 @@ When a new game starts:
 - The five initial plants are the same base/common type.
 - Visually, they are the basic **white cute dumpling/blob plants with faces**.
 
-Minor expression variation may eventually make individuals feel alive, but this is not required for MVP unless explicitly requested.
+The opening should give the player something to see before they put the phone down. In the current tuning, the five friends become adults after a minute. A new garden with room gets one natural arrival after 60–90 seconds, even if the player closes the game. A variety is still a surprise. Loading an older garden never repeats this introduction.
 
 ## 5. Plant Lifecycle
 
@@ -151,6 +140,7 @@ Young -> Adult -> Old
 - Can be sold for meaningful value.
 - Sale value depends on rarity/type.
 - Has a limited number of reproductions during adulthood.
+- The current prototype allows 12 hours of adulthood, giving players time to come back and arrange pairs.
 
 ### Old
 
@@ -158,13 +148,15 @@ Young -> Adult -> Old
 - Still occupies jar capacity.
 - Can be sold for **1 coin**.
 
+An elder can move permanently to the sanctuary after confirmation. This frees a space without paying coins. The elder stays available to visit, name and follow in the family tree. A free recovery plant needed to keep a viable pair stays in the jar.
+
 Natural death is a possible future feature and not currently required.
 
 Visual differences between young/adult/old are not finalized.
 
 ## 6. Dragging Plants
 
-The player can drag plants with a finger.
+A tap opens a blob's page with its stage, age, wetness, birth conditions, family and remaining breeding opportunities. Players can give a friend a name and mark it as a favorite to protect it from sale. Dragging moves a plant without opening its page.
 
 Dragging matters because position affects:
 - how much water a plant receives
@@ -192,6 +184,8 @@ Water exposure can influence:
 - automatic spawning
 - reproduction
 - mutation
+
+The jar's moisture label and discovery guidance reflect recent care. A fresh pour starts a new watering cycle. As the water dries, current moisture has more influence than the cycle average. The pair's individual exposure can differ from the pooled level. Watering near the top and center has more direct effect.
 
 Exact formulas are TBD.
 
@@ -257,6 +251,8 @@ Mutation appearance may include:
 - decoration/headwear
 - accessory/equipment-like visual traits
 
+After the first visitor, natural arrivals have a chance every 90–120 minutes in the current prototype. New arrivals seek open space. A full jar skips opportunities without building up a queue.
+
 Exact intervals and probabilities are TBD.
 
 ### Capacity Rule
@@ -282,7 +278,9 @@ Reproduction:
 - can be influenced by light
 - can be influenced by time/environment
 
-Successful reproduction creates one **young plant**.
+A heart marks each eligible pair, with a ring showing progress. The jar shows the next chance and tapping either parent shows the partner and time remaining. The prototype gives each touching pair a chance once an hour. Moving apart or running out of room clears the progress.
+
+Successful reproduction creates one **young plant**. The child records both parents. A sold parent's page stays available while a descendant in the jar or sanctuary links to it.
 
 ### Same-Type Pair
 
@@ -376,6 +374,10 @@ rarer visual variant
 new collection discovery
 ```
 
+The current catalog has a recipe for each non-base variety. Natural arrivals look at the jar, while a pair uses the parents' exposure. Light reflects at most the last six hours in the current place. Both daylight and moonlight can matter even if the jar has been there for weeks. Changing place starts a new exposure period. Dry, moist, wet and submerged are distinct conditions.
+
+A matching recipe permits a chance. A failed mutation falls back to a common blob. New births can also have one of three rare markings, independent of their variety. Purchases and recovery helpers never roll for markings.
+
 Exact mutation recipes/probabilities are TBD.
 
 ## 13. Collection / Encyclopedia
@@ -384,16 +386,18 @@ The game has a plant collection/encyclopedia.
 
 When a plant type/variant is discovered for the first time, it becomes recorded.
 
-The collection may eventually show:
-- name
-- appearance
-- rarity
-- description
-- discovered/undiscovered state
-- visual traits
-- other basic information
+Discovered entries show their artwork, name, rarity, description and recipe. An unknown entry reveals only a silhouette and a hint. Pin one clue per garden to see the next missing condition on the jar and in the journal. Finding the variety clears its pin.
 
-Undiscovered entries should remain mysterious.
+### Welcome and journal
+
+The journal keeps unread arrivals, first discoveries and growth counts for each garden. A return after a break with news opens a welcome page. The featured arrival favors a new variety, then a rare marking. Tap to meet the newcomer or reveal the sparkling arrivals in the jar. Players can revisit the journal without leaving the main screen.
+
+### Collection goals
+
+- Find varieties to earn a daisy chain, honey lanterns and a starlight garland. The current thresholds are 2, 5 and 10 discoveries. Decorations are cosmetic.
+- At three varieties, open a second garden. Each garden has its own residents, water, jar, place, decoration, sanctuary and clock. Both keep growing while away. Coins, purchases, the collection, rare markings and the sound setting are shared.
+- Collect gold freckles, a glass bead and a peach star. Look for markings on individual blobs and track the set in Notes.
+- Use Photos to capture a clean view and browse the private local album. This needs no device camera, photo-library access, account or online service. Garden sounds can be muted in the Gardens tab.
 
 The collection is a major long-term goal.
 
@@ -416,6 +420,8 @@ Adult:
 
 Old:
 - sell for **1 coin**
+
+Favorites must be unmarked before sale. Free recovery helpers are worth zero, and the last recovery pair is protected. The stall shows whether each jar fits the current population.
 
 Exact adult prices are TBD.
 
@@ -442,32 +448,16 @@ The shop may eventually show:
 
 ### Different Jars / Jar Materials
 
-Possible future effects:
-- appearance
-- capacity
-- water behavior
-- environmental modifiers
-- other effects
-
-Exact effects are TBD.
+The Clear Glass Jar favors natural visitors. The Moss-Tinted Jar has more room, dries slowly and favors pairs at the cost of fewer visitors. The stall displays capacity and the effects of each jar before purchase.
 
 ### Different Backgrounds / Environments
 
-Examples:
-- forest
-- indoor
-- rainforest
-- underwater
-- others later
+- Forest is the starting place, with woodland sounds, fireflies and a crescent moon. One daytime pour can lead to Leaf Cap.
+- Window Nook dries faster and helps pairs. Try to find Blush here, then pair one with a common friend.
+- Rainforest has lingering moisture and more mutation opportunities. Wet and submerged conditions invite different varieties. The painted rain and its sound are local ambience and never add water by themselves.
 
-Backgrounds may affect:
-- light
-- weather
-- water
-- automatic generation
-- mutation possibilities
+Prices, effects, timing and discovery odds remain prototype tuning.
 
-Exact rules are TBD.
 
 ## 16. Core Loop
 

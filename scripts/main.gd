@@ -2,6 +2,7 @@ extends Control
 
 
 const MAX_SIMULATION_BATCHES_PER_UPDATE: int = 8
+const BACK_REPEAT_MS := 120
 
 @export var plant_scene: PackedScene
 @export var tuning: MvpTuning
@@ -15,6 +16,12 @@ const MAX_SIMULATION_BATCHES_PER_UPDATE: int = 8
 @onready var water_button: Button = $SafeArea/GameArea/BottomBar/WaterButton
 @onready var stall_button: Button = $SafeArea/GameArea/BottomBar/StallButton
 @onready var stall_panel: StallPanel = $StallPanel
+@onready var journal: GardenJournal = $Journal
+@onready var journal_button: Button = %JournalButton
+@onready var guide: Button = %Guide
+@onready var details: JarDetails = %Details
+@onready var camera: GardenAlbum = $Camera
+@onready var sounds: GardenAudio = $GardenAudio
 @onready var water_level_visual: ColorRect = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterLevel
 @onready var water_foreground_visual: ColorRect = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterForeground
 @onready var water_effects: WaterEffects = $SafeArea/GameArea/JarSlot/Jar/PlantBounds/WaterEffects
@@ -22,13 +29,12 @@ const MAX_SIMULATION_BATCHES_PER_UPDATE: int = 8
 @onready var water_label: Button = $SafeArea/GameArea/StatusBar/WaterLabel
 @onready var light_label: Button = $SafeArea/GameArea/StatusBar/LightLabel
 @onready var capacity_label: Button = $SafeArea/GameArea/StatusBar/CapacityLabel
-@onready var sun_moon: Panel = $SafeArea/GameArea/JarSlot/Jar/SunSlot/SunMoon
 @onready var sky: ColorRect = $ForestBackdrop/Sky
 @onready var mist: ColorRect = $ForestBackdrop/Mist
 @onready var background_far: TextureRect = $ForestBackdrop/FarLayer
 @onready var background_mid: TextureRect = $ForestBackdrop/MidLayer
 @onready var background_front: TextureRect = $ForestBackdrop/FrontLayer
-@onready var night_tint: ColorRect = $ForestBackdrop/NightTint
+@onready var night_tint: GardenLight = $ForestBackdrop/NightTint
 @onready var indoor_window: Control = $ForestBackdrop/IndoorWindow
 @onready var rainforest_vines: Control = $ForestBackdrop/RainforestVines
 @onready var glass_back: Panel = $SafeArea/GameArea/JarSlot/Jar/GlassBack
@@ -48,6 +54,13 @@ var _stall_state_changed_during_last_advance: bool = false
 var _stall_presented_signature: String = ""
 var _toast_tween: Tween
 var _background_actions_suspended: bool = false
+var _return_pending := false
+var _away_seconds := 0
+var _guide_shows_other_garden := false
+var _paused_at: int = 0
+var _last_back_ms := -BACK_REPEAT_MS
+var _spotlight: Array[String] = []
+var _spotlight_until := 0
 var _water_button_was_disabled: bool = false
 var _stall_button_was_disabled: bool = false
 var _water_button_focus_mode_before_stall: int = Control.FOCUS_ALL
@@ -66,11 +79,31 @@ func _ready() -> void:
 	stall_panel.close_requested.connect(_on_stall_panel_close_requested)
 	stall_panel.visibility_changed.connect(_on_stall_panel_visibility_changed)
 	stall_panel.refresh_applied.connect(_on_stall_refresh_applied)
+	stall_panel.clue_requested.connect(_on_clue_requested)
+	journal_button.pressed.connect(_open_journal)
+	guide.pressed.connect(_open_guide)
+	journal.visibility_changed.connect(_on_stall_panel_visibility_changed)
+	journal.dismissed.connect(_on_journal_closed)
+	journal.collection_requested.connect(_open_collection)
+	journal.news_read.connect(_on_news_read)
+	journal.nickname_requested.connect(_on_nickname_requested)
+	journal.favorite_requested.connect(_on_favorite_requested)
+	journal.retire_requested.connect(_on_retire_requested)
+	journal.switch_requested.connect(_on_switch_requested)
+	journal.decoration_requested.connect(_on_decoration_requested)
+	journal.sound_requested.connect(_on_sound_requested)
+	journal.unpin_requested.connect(_on_clue_requested.bind(&""))
+	journal.camera_requested.connect(_set_photo_mode.bind(true))
+	camera.visibility_changed.connect(_on_stall_panel_visibility_changed)
+	camera.exit_requested.connect(_set_photo_mode.bind(false))
+	camera.shutter_requested.connect(_take_photo)
+	camera.saved.connect(_on_photo_saved)
 	save_error_close_button.pressed.connect(_on_save_error_close_pressed)
 	if tuning == null or plant_scene == null or content_catalog == null:
 		push_error("Main requires its Plant scene, MVP tuning, and content catalog.")
 		return
 
+	water_effects.fit_glass(glass_back)
 	simulation_timer.wait_time = tuning.foreground_tick_seconds
 	autosave_timer.wait_time = tuning.autosave_interval_seconds
 	_initialize_game()
@@ -78,10 +111,19 @@ func _ready() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		# Android can send the same system gesture twice, a few milliseconds apart.
+		var now := Time.get_ticks_msec()
+		if now - _last_back_ms < BACK_REPEAT_MS:
+			return
+		_last_back_ms = now
 		if is_instance_valid(save_error_overlay) and save_error_overlay.visible:
 			get_tree().quit()
 			return
-		if is_instance_valid(stall_panel) and stall_panel.visible:
+		if is_instance_valid(camera) and camera.visible:
+			_set_photo_mode(false)
+		elif is_instance_valid(journal) and journal.visible:
+			journal.back()
+		elif is_instance_valid(stall_panel) and stall_panel.visible:
 			stall_panel.close_panel()
 		else:
 			get_tree().quit()
@@ -90,7 +132,13 @@ func _notification(what: int) -> void:
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED:
 		_checkpoint_and_save(true)
+		_paused_at = game_state.last_simulated_unix_seconds
+		sounds.pause_ambience(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		sounds.pause_ambience(false)
+		_away_seconds = int(Time.get_unix_time_from_system()) - _paused_at if _paused_at > 0 else 0
+		_return_pending = _away_seconds >= 30
+		_paused_at = 0
 		_advance_to_now()
 		_save_game()
 
@@ -101,20 +149,24 @@ func _exit_tree() -> void:
 
 
 func _initialize_game() -> void:
+	# A headless launch of the actual scene must never migrate a player's save.
+	if DisplayServer.get_name() == "headless" and save_path == LocalSave.DEFAULT_SAVE_PATH:
+		var temporary_root := OS.get_environment("TEMP")
+		if temporary_root.is_empty():
+			temporary_root = OS.get_cache_dir()
+		save_path = temporary_root.path_join("jar_smoke_%d_%d.json" % [
+			OS.get_process_id(), Time.get_ticks_usec(),
+		])
 	var now := int(Time.get_unix_time_from_system())
+	camera.directory = save_path.get_basename() + "_photos"
 	var load_result := LocalSave.load_state_result(now, save_path, tuning)
 	var save_load_error_message: String = ""
 	if load_result.status == LocalSave.LoadStatus.OK:
 		game_state = load_result.state
 		_reconcile_content_state()
-		var previous_count := game_state.plants.size()
-		var previous_discoveries := game_state.discovered_variant_ids.duplicate()
+		_away_seconds = now - game_state.last_simulated_unix_seconds
+		_return_pending = _away_seconds >= 30
 		_simulation_caught_up = _advance_simulation_to(now)
-		var discovery_name := _get_new_discovery_name(previous_discoveries)
-		if not discovery_name.is_empty():
-			_show_toast(tr("TOAST_NEW_DISCOVERY") % discovery_name)
-		elif game_state.plants.size() > previous_count:
-			_show_toast(tr("TOAST_AWAY_CHANGED"))
 		if load_result.recovered_from_backup:
 			push_warning(load_result.message)
 	elif load_result.status == LocalSave.LoadStatus.NOT_FOUND:
@@ -129,10 +181,12 @@ func _initialize_game() -> void:
 		save_load_error_message = tr("SAVE_LOAD_FAILED") + "\n\n" + load_result.message
 		push_warning("Local save was preserved but could not be loaded: %s" % load_result.message)
 
+	journal.bind(game_state, content_catalog, tuning, camera)
 	_sync_plant_views()
 	_apply_content_presentation()
 	_update_hud()
 	_is_initialized = true
+	_maybe_welcome()
 	if save_load_error_message.is_empty():
 		_save_game()
 	else:
@@ -163,6 +217,8 @@ func _sync_plant_views() -> void:
 				continue
 			plant_bounds.add_child(plant_view)
 			plant_view.name = plant_state.instance_id
+			plant_view.fit_garden(tuning.reproduction_canonical_plant_bounds_size)
+			plant_view.inspected.connect(_on_inspected)
 			plant_view.drag_finished.connect(_on_plant_drag_finished)
 			plant_view.position_canonicalized.connect(_on_plant_position_canonicalized)
 			plant_view.bind_plant(plant_state.instance_id, plant_state.position_normalized)
@@ -173,7 +229,8 @@ func _sync_plant_views() -> void:
 			plant_state.get_lifecycle_stage(tuning),
 			plant_state.wetness,
 		)
-		plant_view.set_interaction_enabled(_saving_enabled and _simulation_caught_up)
+		plant_view.show_details(plant_state, _has_sparkles(plant_state.instance_id))
+		plant_view.set_interaction_enabled(_can_touch_jar())
 
 
 func _on_plant_drag_finished(instance_id: String, normalized_center: Vector2) -> void:
@@ -202,6 +259,7 @@ func _on_plant_position_canonicalized(
 	if not _advance_to_now([instance_id]):
 		return
 	plant_state.position_normalized = normalized_center
+	_update_hud()
 	_save_game()
 
 
@@ -210,7 +268,7 @@ func _on_simulation_timer_timeout() -> void:
 
 
 func _on_water_button_pressed() -> void:
-	if not _saving_enabled or stall_panel.visible:
+	if not _saving_enabled or _background_actions_suspended:
 		return
 	if not _advance_to_now():
 		_show_toast(tr("TOAST_CATCHING_UP"))
@@ -218,13 +276,16 @@ func _on_water_button_pressed() -> void:
 	GardenSimulator.apply_watering(game_state, tuning)
 	_sync_plant_views()
 	_update_hud()
+	for view: PlantView in _plant_views.values():
+		view.react_to_water()
 	water_effects.play_pour()
+	sounds.cue(GardenAudio.POUR)
 	_show_toast(tr("TOAST_WATERED"))
 	_save_game()
 
 
 func _on_stall_button_pressed() -> void:
-	if not _saving_enabled or stall_panel.visible:
+	if not _saving_enabled or _background_actions_suspended:
 		return
 	if not _advance_to_now():
 		_show_toast(tr("TOAST_CATCHING_UP"))
@@ -256,7 +317,7 @@ func _on_buy_plant_requested(variant_id: StringName) -> void:
 	game_state.coins -= definition.young_buy_price
 	game_state.spawn_plant_with_context(
 		variant_id,
-		_get_open_spawn_position(),
+		GardenSimulator.open_position(game_state, tuning),
 		game_state.last_simulated_unix_seconds,
 		tuning,
 		PlantState.SOURCE_PURCHASE,
@@ -281,7 +342,7 @@ func _on_sell_plant_requested(instance_id: String) -> void:
 	if plant_state == null:
 		return
 	if not game_state.can_sell_plant(plant_state):
-		_show_toast(tr("TOAST_ANCHOR_PROTECTED"))
+		_show_toast(tr("BLOB_FAVORITED" if plant_state.favorite else "TOAST_ANCHOR_PROTECTED"))
 		_refresh_stall()
 		return
 	var definition := content_catalog.get_variant(plant_state.variant_id)
@@ -315,17 +376,17 @@ func _on_jar_action_requested(jar_id: StringName) -> void:
 	var definition := content_catalog.get_jar(jar_id)
 	if definition == null:
 		return
+	if game_state.plants.size() > definition.capacity:
+		_show_toast(tr("TOAST_JAR_CAPACITY_BLOCKED"))
+		return
 	if not game_state.owns_jar(jar_id):
 		if game_state.coins < definition.price:
 			_show_toast(tr("TOAST_NOT_ENOUGH_COINS"))
 			return
 		game_state.coins -= definition.price
 		game_state.owned_jar_ids.append(jar_id)
-	if game_state.plants.size() > definition.capacity:
-		_show_toast(tr("TOAST_JAR_CAPACITY_BLOCKED"))
-	else:
-		game_state.active_jar_id = jar_id
-		_show_toast(tr("TOAST_USING_JAR") % _localized_content_name(definition))
+	game_state.active_jar_id = jar_id
+	_show_toast(tr("TOAST_USING_JAR") % _localized_content_name(definition))
 	_apply_content_presentation()
 	_update_hud()
 	_save_game()
@@ -392,18 +453,21 @@ func _advance_to_now(excluded_position_instance_ids: Array[String] = []) -> bool
 	_stall_state_changed_during_last_advance = false
 	_sync_positions_from_views(excluded_position_instance_ids)
 	var previous_count := game_state.plants.size()
-	var previous_discoveries := game_state.discovered_variant_ids.duplicate()
+	var previous_discoveries := game_state.discovery_ids.duplicate()
 	var was_caught_up := _simulation_caught_up
 	_simulation_caught_up = _advance_simulation_to(int(Time.get_unix_time_from_system()))
 	_sync_plant_views()
 	if _simulation_caught_up and not was_caught_up:
 		_canonicalize_views_after_catch_up()
 	_update_hud()
-	var discovery_name := _get_new_discovery_name(previous_discoveries)
-	if not discovery_name.is_empty():
-		_show_toast(tr("TOAST_NEW_DISCOVERY") % discovery_name)
-	elif game_state.plants.size() > previous_count:
-		_show_toast(tr("TOAST_NEW_PLANT"))
+	_maybe_welcome()
+	if not camera.visible:
+		var discovery_name := _get_new_discovery_name(previous_discoveries)
+		if not discovery_name.is_empty() and not journal.visible:
+			_show_toast(tr("TOAST_NEW_DISCOVERY") % discovery_name)
+			sounds.cue(GardenAudio.BELL)
+		elif game_state.plants.size() > previous_count and not journal.visible:
+			_show_toast(tr("TOAST_NEW_PLANT"))
 	if stall_panel.visible and _get_stall_state_signature() != _stall_presented_signature:
 		_stall_state_changed_during_last_advance = true
 		_refresh_stall()
@@ -411,28 +475,31 @@ func _advance_to_now(excluded_position_instance_ids: Array[String] = []) -> bool
 
 
 func _advance_simulation_to(target_unix_seconds: int) -> bool:
-	var batches: int = 0
-	while (
-		game_state.last_simulated_unix_seconds < target_unix_seconds
-		and batches < MAX_SIMULATION_BATCHES_PER_UPDATE
-	):
-		var previous_checkpoint := game_state.last_simulated_unix_seconds
-		GardenSimulator.advance_to(
-			game_state,
-			target_unix_seconds,
-			tuning,
-			content_catalog,
-			_get_active_jar_definition(),
-			_get_active_environment_definition(),
-		)
-		batches += 1
-		if game_state.last_simulated_unix_seconds <= previous_checkpoint:
+	var known_varieties := game_state.discovered_variant_ids.size()
+	var known_traits := game_state.discovered_trait_ids.size()
+	var caught_up := _advance_slot_to(game_state, target_unix_seconds)
+	var other := game_state.other_garden
+	if other != null:
+		caught_up = _advance_slot_to(other, target_unix_seconds) and caught_up
+		game_state.order_new_discoveries(known_varieties, known_traits)
+	return caught_up
+
+
+func _advance_slot_to(slot: GameState, target: int) -> bool:
+	var jar := content_catalog.get_jar(slot.active_jar_id)
+	var place := content_catalog.get_environment(slot.active_environment_id)
+	for batch in MAX_SIMULATION_BATCHES_PER_UPDATE:
+		var checkpoint := slot.last_simulated_unix_seconds
+		if checkpoint >= target:
 			break
-	return game_state.last_simulated_unix_seconds >= target_unix_seconds
+		GardenSimulator.advance_to(slot, target, tuning, content_catalog, jar, place)
+		if slot.last_simulated_unix_seconds <= checkpoint:
+			break
+	return slot.last_simulated_unix_seconds >= target
 
 
 func _on_stall_panel_visibility_changed() -> void:
-	_set_background_actions_suspended(stall_panel.visible)
+	_set_background_actions_suspended(stall_panel.visible or journal.visible or camera.visible)
 
 
 func _on_stall_panel_close_requested() -> void:
@@ -448,6 +515,11 @@ func _set_background_actions_suspended(suspended: bool) -> void:
 	if suspended == _background_actions_suspended:
 		return
 	_background_actions_suspended = suspended
+	journal_button.disabled = suspended or not _saving_enabled
+	guide.disabled = journal_button.disabled
+	for view: PlantView in _plant_views.values():
+		if is_instance_valid(view):
+			view.set_interaction_enabled(_can_touch_jar())
 	if suspended:
 		_water_button_was_disabled = water_button.disabled
 		_stall_button_was_disabled = stall_button.disabled
@@ -466,7 +538,7 @@ func _set_background_actions_suspended(suspended: bool) -> void:
 
 func _restore_stall_button_focus() -> void:
 	if (
-		not stall_panel.visible
+		not _background_actions_suspended
 		and is_instance_valid(stall_button)
 		and not stall_button.disabled
 		and stall_button.focus_mode != Control.FOCUS_NONE
@@ -523,29 +595,37 @@ func _get_active_capacity() -> int:
 
 
 func _reconcile_content_state() -> void:
-	var active_jar := content_catalog.get_jar(game_state.active_jar_id)
+	_reconcile_slot(game_state)
+	if game_state.other_garden != null:
+		_reconcile_slot(game_state.other_garden)
+
+
+func _reconcile_slot(slot: GameState) -> void:
+	if content_catalog.get_variant(slot.pinned_variant_id) == null:
+		slot.pinned_variant_id = &""
+	var active_jar := content_catalog.get_jar(slot.active_jar_id)
 	if active_jar == null:
 		active_jar = content_catalog.get_jar(GameState.DEFAULT_JAR_ID)
 		if active_jar == null:
 			active_jar = _get_first_jar_definition()
 		if active_jar != null:
-			game_state.active_jar_id = active_jar.id
-	if active_jar != null and not game_state.owns_jar(active_jar.id):
-		game_state.owned_jar_ids.append(active_jar.id)
+			slot.active_jar_id = active_jar.id
+	if active_jar != null and not slot.owns_jar(active_jar.id):
+		slot.owned_jar_ids.append(active_jar.id)
 
-	var active_environment := content_catalog.get_environment(game_state.active_environment_id)
+	var active_environment := content_catalog.get_environment(slot.active_environment_id)
 	if active_environment == null:
 		active_environment = content_catalog.get_environment(GameState.DEFAULT_ENVIRONMENT_ID)
 		if active_environment == null:
 			active_environment = _get_first_environment_definition()
 		if active_environment != null:
-			game_state.active_environment_id = active_environment.id
+			slot.active_environment_id = active_environment.id
 	if (
 		active_environment != null
-		and not game_state.owns_environment(active_environment.id)
+		and not slot.owns_environment(active_environment.id)
 	):
-		game_state.owned_environment_ids.append(active_environment.id)
-	game_state.ensure_minimum_recovery(tuning, game_state.last_simulated_unix_seconds)
+		slot.owned_environment_ids.append(active_environment.id)
+	slot.ensure_minimum_recovery(tuning, slot.last_simulated_unix_seconds)
 
 
 func _get_first_jar_definition() -> JarDefinition:
@@ -563,19 +643,12 @@ func _get_first_environment_definition() -> EnvironmentDefinition:
 
 
 func _get_new_discovery_name(previous_discoveries: Array) -> String:
-	for variant_id in game_state.discovered_variant_ids:
+	for variant_id in game_state.discovery_ids:
 		if variant_id in previous_discoveries:
 			continue
 		var definition := content_catalog.get_variant(variant_id)
 		return _localized_content_name(definition) if definition != null else String(variant_id)
 	return ""
-
-
-func _get_open_spawn_position() -> Vector2:
-	return Vector2(
-		game_state.roll_float_range(0.14, 0.86),
-		game_state.roll_float_range(0.25, 0.86),
-	)
 
 
 func _refresh_stall() -> void:
@@ -640,17 +713,17 @@ func _update_hud() -> void:
 		else "LIGHT_NIGHT"
 	)
 	light_label.text = "%s • %s" % [tr(light_key), weather_label]
-	if environment_snapshot.light_state == EnvironmentProvider.DAY:
-		sun_moon.self_modulate = Color(1.0, 0.94, 0.65, 1.0)
-		night_tint.color = Color(0.098, 0.145, 0.282, 0.0)
-	else:
-		sun_moon.self_modulate = Color(0.58, 0.68, 0.92, 1.0)
-		night_tint.color = Color(0.098, 0.145, 0.282, 0.22)
+	var night: bool = environment_snapshot.light_state == EnvironmentProvider.NIGHT
+	night_tint.set_night(night)
+	_update_interactions(night, capacity)
+	journal.update_live()
 
 
 func _apply_content_presentation() -> void:
 	var environment_definition := _get_active_environment_definition()
+	sounds.configure(environment_definition, game_state.sound_enabled and _saving_enabled)
 	if environment_definition != null:
+		night_tint.habitat = environment_definition.visual_style
 		sky.color = environment_definition.sky_color
 		mist.color = Color(environment_definition.accent_color, 0.08)
 		background_far.texture = environment_definition.get("far_texture") as Texture2D
@@ -661,6 +734,7 @@ func _apply_content_presentation() -> void:
 
 	var jar_definition := _get_active_jar_definition()
 	if jar_definition != null:
+		details.moss_glass = jar_definition.moss_trim
 		var back_style := glass_back.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
 		back_style.bg_color = jar_definition.glass_fill_color
 		glass_back.add_theme_stylebox_override("panel", back_style)
@@ -684,6 +758,11 @@ func _show_toast(message: String) -> void:
 
 
 func _show_save_error(message: String) -> void:
+	journal.hide()
+	camera.hide()
+	guide.disabled = true
+	journal_button.disabled = true
+	sounds.configure(null, false)
 	simulation_timer.stop()
 	autosave_timer.stop()
 	if stall_panel.visible:
@@ -707,6 +786,257 @@ func _focus_save_error_close_button() -> void:
 
 func _on_save_error_close_pressed() -> void:
 	get_tree().quit()
+
+
+func _can_touch_jar() -> bool:
+	return _saving_enabled and _simulation_caught_up and not _background_actions_suspended
+
+
+func _has_sparkles(instance_id: String) -> bool:
+	return instance_id in game_state.arrival_ids or (
+		instance_id in _spotlight and Time.get_ticks_msec() < _spotlight_until
+	)
+
+
+func _update_interactions(night: bool, capacity: int) -> void:
+	if game_state.pinned_variant_id in game_state.discovered_variant_ids:
+		game_state.pinned_variant_id = &""
+	var pairs := GardenSimulator.refresh_pairs(game_state, tuning, capacity, content_catalog)
+	for pair in pairs:
+		var progress := float(game_state.reproduction_pair_progress.get(pair.key, 0.0))
+		pair.fraction = clampf(progress / tuning.reproduction_attempt_seconds, 0.0, 1.0)
+	details.pairs = pairs
+	details.decoration = game_state.decoration
+	details.queue_redraw()
+
+	var adults := 0
+	for member in game_state.plants:
+		var view: PlantView = _plant_views.get(member.instance_id)
+		if view == null:
+			continue
+		if GardenSimulator.can_reproduce(member, tuning):
+			adults += 1
+		var closest := INF
+		var direction := 0.0
+		var toward_parent := false
+		for neighbor in game_state.plants:
+			if neighbor == member:
+				continue
+			var offset := neighbor.position_normalized - member.position_normalized
+			var parent := (
+				neighbor.instance_id in member.parent_instance_ids
+				and member.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.YOUNG
+			)
+			var distance := offset.length_squared() - (2.0 if parent else 0.0)
+			if distance < closest:
+				closest = distance
+				direction = offset.x
+				toward_parent = parent
+		view.set_garden_pose(night, direction, toward_parent)
+
+	var other := game_state.other_garden
+	_guide_shows_other_garden = false
+	if game_state.pinned_variant_id != &"":
+		guide.text = journal.clue_text()
+	elif not game_state.discovery_ids.is_empty():
+		guide.text = tr("GUIDE_NEW")
+	elif not game_state.arrival_ids.is_empty() or game_state.grew_old > 0:
+		guide.text = tr("GUIDE_NEWS")
+	elif other != null and other.has_news():
+		_guide_shows_other_garden = true
+		guide.text = tr("GUIDE_OTHER") % other.garden_number
+	elif game_state.plants.size() >= capacity:
+		guide.text = tr("CLUE_FULL")
+	elif not pairs.is_empty():
+		var remaining := tuning.reproduction_attempt_seconds
+		for pair in pairs:
+			remaining = minf(remaining, (1.0 - pair.fraction) * tuning.reproduction_attempt_seconds)
+		guide.text = tr("GUIDE_PAIR") % journal.duration(remaining)
+	elif game_state.first_arrival_pending:
+		var key := "GUIDE_FIRST_WATER" if game_state.water_level <= 0 else "GUIDE_FIRST_MEET"
+		var remaining := game_state.next_spawn_unix_seconds - game_state.last_simulated_unix_seconds
+		guide.text = tr(key) % journal.duration(remaining)
+	elif adults >= 2:
+		guide.text = tr("GUIDE_GROWN")
+	elif other != null:
+		guide.text = tr("GUIDE_PAGE") % [game_state.garden_number, _localized_content_name(_get_active_environment_definition())]
+	else:
+		guide.text = tr("GUIDE_TAP")
+
+
+func _maybe_welcome() -> void:
+	if not _return_pending or not _simulation_caught_up or not _saving_enabled:
+		return
+	# A player resuming inside Notes has already reached their news. Do not
+	# reopen it as soon as they dismiss the journal.
+	if journal.visible and journal.page == GardenJournal.Page.NOTES:
+		_return_pending = false
+		if game_state.has_news():
+			journal.welcome(_away_seconds)
+		return
+	if not _can_touch_jar():
+		return
+	_return_pending = false
+	if game_state.has_news():
+		journal.welcome(_away_seconds)
+		sounds.cue(GardenAudio.BELL)
+	elif game_state.other_garden != null and game_state.other_garden.has_news():
+		journal.open_page(GardenJournal.Page.GARDENS)
+
+
+func _open_guide() -> void:
+	if not _can_touch_jar():
+		return
+	if _guide_shows_other_garden:
+		journal.open_page(GardenJournal.Page.GARDENS)
+	else:
+		_open_journal()
+
+
+func _open_journal() -> void:
+	if _can_touch_jar() and _advance_to_now():
+		journal.open_page()
+
+
+func _on_inspected(instance_id: String) -> void:
+	if _can_touch_jar() and _advance_to_now():
+		journal.inspect(instance_id)
+
+
+func _on_journal_closed() -> void:
+	_restore_journal_focus.call_deferred()
+
+
+func _restore_journal_focus() -> void:
+	if _can_touch_jar():
+		journal_button.grab_focus()
+
+
+func _open_collection() -> void:
+	if not _saving_enabled:
+		return
+	journal.close()
+	_refresh_stall()
+	stall_panel.open_collection()
+
+
+func _on_clue_requested(variant_id: StringName) -> void:
+	if not _saving_enabled or not _advance_to_now():
+		return
+	if variant_id == game_state.pinned_variant_id or variant_id == &"":
+		game_state.pinned_variant_id = &""
+	elif variant_id not in game_state.discovered_variant_ids and content_catalog.get_variant(variant_id) != null:
+		game_state.pinned_variant_id = variant_id
+	if stall_panel.visible:
+		stall_panel.close_panel()
+	_update_hud()
+	_save_game()
+
+
+func _on_news_read() -> void:
+	if not _saving_enabled:
+		return
+	_spotlight.assign(game_state.arrival_ids)
+	_spotlight_until = Time.get_ticks_msec() + 7500
+	game_state.acknowledge_news()
+	journal.close()
+	_update_hud()
+	_save_game()
+
+
+func _on_nickname_requested(instance_id: String, value: String) -> void:
+	var plant := game_state.find_relative(instance_id)
+	if not _saving_enabled or plant == null or plant in game_state.ancestors:
+		return
+	plant.set_nickname(value)
+	journal.refresh()
+	_save_game()
+
+
+func _on_favorite_requested(instance_id: String) -> void:
+	var plant := game_state.find_relative(instance_id)
+	if not _saving_enabled or plant == null or plant in game_state.ancestors:
+		return
+	plant.favorite = not plant.favorite
+	_sync_plant_views()
+	journal.refresh()
+	_save_game()
+
+
+func _on_retire_requested(instance_id: String) -> void:
+	if not _saving_enabled or not _advance_to_now():
+		return
+	if game_state.retire_plant(instance_id, tuning):
+		_sync_plant_views()
+		_update_hud()
+		journal.open_page(GardenJournal.Page.SANCTUARY)
+		_save_game()
+
+
+func _on_switch_requested() -> void:
+	if not _saving_enabled or not _advance_to_now():
+		return
+	if game_state.other_garden == null and not game_state.unlock_garden(tuning):
+		return
+	_sync_positions_from_views()
+	game_state = game_state.visit_other_garden()
+	_spotlight.clear()
+	journal.close()
+	journal.bind(game_state, content_catalog, tuning, camera)
+	_sync_plant_views()
+	_apply_content_presentation()
+	water_effects.set_level(game_state.water_level, false)
+	_update_hud()
+	_away_seconds = 0
+	_return_pending = game_state.has_news()
+	_maybe_welcome()
+	_save_game()
+
+
+func _on_decoration_requested(index: int) -> void:
+	if not _saving_enabled or index < 0 or index >= tuning.decoration_unlocks.size():
+		return
+	if index >= GardenJournal.TRIM_KEYS.size() or game_state.discovered_variant_ids.size() < tuning.decoration_unlocks[index]:
+		return
+	game_state.decoration = index
+	journal.close()
+	_update_hud()
+	_save_game()
+
+
+func _on_sound_requested() -> void:
+	if _saving_enabled:
+		game_state.sound_enabled = not game_state.sound_enabled
+		sounds.configure(_get_active_environment_definition(), game_state.sound_enabled)
+		journal.refresh()
+		_save_game()
+
+
+func _set_photo_mode(enabled: bool) -> void:
+	if enabled and (not _saving_enabled or stall_panel.visible or not _advance_to_now()):
+		return
+	if enabled:
+		journal.close()
+		toast_panel.hide()
+	# Keep layout space so the jar never jumps between framing and capture.
+	var alpha := 0.0 if enabled else 1.0
+	$SafeArea/GameArea/BottomBar.modulate.a = alpha
+	$SafeArea/GameArea/StatusBar.modulate.a = alpha
+	guide.visible = not enabled
+	details.show_hearts = not enabled
+	details.queue_redraw()
+	camera.visible = enabled
+	if not enabled and _saving_enabled:
+		journal.open_page(GardenJournal.Page.PHOTOS)
+
+
+func _take_photo() -> void:
+	toast_panel.hide()
+	camera.capture()
+
+
+func _on_photo_saved(success: bool) -> void:
+	_show_toast(tr("PHOTO_SAVED" if success else "PHOTO_ERROR"))
 
 
 func _localized_content_name(definition: Resource) -> String:

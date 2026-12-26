@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3 uid="uid://b43f17faj48q1"]
+[gd_scene load_steps=23 format=3 uid="uid://b43f17faj48q1"]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/plant.tscn" id="2_plant"]
@@ -13,20 +13,12 @@
 [ext_resource type="Texture2D" path="res://assets/icons/light.svg" id="11_light"]
 [ext_resource type="Texture2D" path="res://assets/icons/capacity.svg" id="12_capacity"]
 [ext_resource type="Texture2D" path="res://assets/icons/stall.svg" id="13_stall"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBox_sun"]
-bg_color = Color(1, 0.858824, 0.45098, 0.94)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(1, 0.968627, 0.784314, 0.92)
-corner_radius_top_left = 46
-corner_radius_top_right = 46
-corner_radius_bottom_right = 46
-corner_radius_bottom_left = 46
-shadow_color = Color(0.25098, 0.196078, 0.0784314, 0.2)
-shadow_size = 10
+[ext_resource type="Texture2D" path="res://assets/icons/journal.svg" id="14_journal"]
+[ext_resource type="Script" path="res://scripts/jar_details.gd" id="15_trim"]
+[ext_resource type="Script" path="res://scripts/garden_audio.gd" id="16_audio"]
+[ext_resource type="PackedScene" path="res://scenes/garden_journal.tscn" id="17_book"]
+[ext_resource type="PackedScene" path="res://scenes/garden_album.tscn" id="18_camera"]
+[ext_resource type="Script" path="res://scripts/garden_light.gd" id="19_light"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_glass_back"]
 bg_color = Color(0.839216, 0.952941, 0.960784, 0.21)
@@ -179,6 +171,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0.0980392, 0.145098, 0.282353, 0)
+script = ExtResource("19_light")
 
 [node name="SafeArea" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -258,24 +251,6 @@ stretch_mode = 2
 layout_mode = 2
 mouse_filter = 1
 
-[node name="SunSlot" type="CenterContainer" parent="SafeArea/GameArea/JarSlot/Jar"]
-z_index = -1
-layout_mode = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -106.0
-offset_top = 2.0
-offset_right = -10.0
-offset_bottom = 98.0
-grow_horizontal = 0
-mouse_filter = 2
-
-[node name="SunMoon" type="Panel" parent="SafeArea/GameArea/JarSlot/Jar/SunSlot"]
-custom_minimum_size = Vector2(82, 82)
-layout_mode = 2
-mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBox_sun")
-
 [node name="GlassBack" type="Panel" parent="SafeArea/GameArea/JarSlot/Jar"]
 layout_mode = 1
 anchors_preset = 15
@@ -287,7 +262,6 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBox_glass_back")
 
 [node name="PlantBounds" type="Control" parent="SafeArea/GameArea/JarSlot/Jar"]
-clip_contents = true
 layout_mode = 1
 anchor_left = 0.09
 anchor_top = 0.12
@@ -328,16 +302,6 @@ script = ExtResource("8_water_fx")
 back_water_path = NodePath("../WaterLevel")
 front_water_path = NodePath("../WaterForeground")
 
-[node name="GlassHighlight" type="ColorRect" parent="SafeArea/GameArea/JarSlot/Jar"]
-z_index = 20
-layout_mode = 1
-anchor_left = 0.13
-anchor_top = 0.13
-anchor_right = 0.17
-anchor_bottom = 0.82
-mouse_filter = 2
-color = Color(0.968627, 1, 1, 0.31)
-
 [node name="JarOutline" type="Panel" parent="SafeArea/GameArea/JarSlot/Jar"]
 z_index = 20
 layout_mode = 1
@@ -359,6 +323,35 @@ anchor_bottom = 0.115
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBox_jar_rim")
 
+[node name="Details" type="Control" parent="SafeArea/GameArea/JarSlot/Jar"]
+unique_name_in_owner = true
+z_index = 21
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("15_trim")
+
+[node name="Guide" type="Button" parent="SafeArea/GameArea/JarSlot/Jar"]
+unique_name_in_owner = true
+z_index = 22
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 1
+anchor_left = 0.055
+anchor_top = 0.065
+anchor_right = 0.945
+anchor_bottom = 0.065
+offset_top = -26.0
+offset_bottom = 26.0
+grow_vertical = 2
+theme_type_variation = &"GuideButton"
+text = "GUIDE_TAP"
+clip_text = true
+text_overrun_behavior = 3
+
 [node name="BottomBar" type="HBoxContainer" parent="SafeArea/GameArea"]
 custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
@@ -374,10 +367,16 @@ icon = ExtResource("10_water")
 icon_max_width = 34
 text = "UI_WATER"
 
-[node name="Spacer" type="Control" parent="SafeArea/GameArea/BottomBar"]
-custom_minimum_size = Vector2(4, 0)
+[node name="JournalButton" type="Button" parent="SafeArea/GameArea/BottomBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
-mouse_filter = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_type_variation = &"JournalButton"
+icon = ExtResource("14_journal")
+icon_max_width = 34
+text = "J_BUTTON"
 
 [node name="StallButton" type="Button" parent="SafeArea/GameArea/BottomBar"]
 custom_minimum_size = Vector2(0, 72)
@@ -388,6 +387,9 @@ theme_type_variation = &"StallDockButton"
 icon = ExtResource("13_stall")
 icon_max_width = 36
 text = "UI_STALL"
+
+[node name="GardenAudio" type="Node" parent="."]
+script = ExtResource("16_audio")
 
 [node name="ToastSafeArea" type="MarginContainer" parent="."]
 z_index = 80
@@ -426,6 +428,12 @@ autowrap_mode = 2
 
 [node name="StallPanel" parent="." instance=ExtResource("5_stall")]
 z_index = 100
+
+[node name="Journal" parent="." instance=ExtResource("17_book")]
+z_index = 100
+
+[node name="Camera" parent="." instance=ExtResource("18_camera")]
+z_index = 60
 
 [node name="SaveErrorOverlay" type="Control" parent="."]
 visible = false

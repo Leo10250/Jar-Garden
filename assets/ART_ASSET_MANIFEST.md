@@ -1,9 +1,9 @@
 # Jar Garden Production Art Asset Manifest
 
 Status: production prototype asset set  
-Last updated: 2026-08-14
+Last updated: 2026-12-26
 
-This file records the final raster assets currently checked into assets/, how they were produced, their intended use, and their generation provenance. It is intentionally Git-readable and should be updated whenever an asset is replaced.
+This file records the source art, runtime treatments, icons and sound used by Jar Garden. It is intentionally Git-readable and should be updated whenever an asset is replaced.
 
 ## Production method
 
@@ -67,6 +67,24 @@ The far, mid, and front rows use ImageGen → deterministic portrait preparation
 | environments/rainforest/mid.png | Rainforest transparent midground depth | 720×1280 RGBA | Location: humid layered rainforest refuge. Layer: transparent midground leaves, mist, and depth accents | exec-4c81a6ec-8ea4-407f-8b36-5a8764cd15f7 | L1 |
 | environments/rainforest/front.png | Rainforest transparent foreground occlusion | 720×1280 RGBA | Location: humid layered rainforest refuge. Layer: transparent foreground wet foliage occlusion framing the jar | exec-1fd8418a-c1f2-4f6e-a931-1bd6a462c922 | L1 |
 | environments/rainforest/thumbnail.png | Rainforest shop/environment preview | 256×455 RGBA | Derived locally; exact composite of the rainforest far + mid + front prompts above | Derived from the three rainforest generation IDs above | L1 |
+
+## Runtime details and icons
+
+The original ten 512×512 plant PNGs and all background layers remain unchanged. The catalog records each pair of eye centers, the mouth center and an eye radius in source pixels. The face shader uses those landmarks for eyelids, glances and yawns. It uses the texture alpha for mystery silhouettes. Recheck those landmarks after any future raster replacement.
+
+The journal and camera icons in `assets/icons/` are original 40×40 SVG drawings. Godot draws the hearts, glass highlights, moss, decorations, markings, bubbles, glints and weather accents at runtime. Jar thumbnails use the same palette and moss drawing as the playable glass. The rounded water mask follows the glass while retaining the simulated waterline.
+
+## Local sound
+
+The Sound plugin generated an original 65-second ambience and effects recording for this prototype. Local preparation used an 80 Hz high-pass filter, clip-specific gain, one-second crossfades for loops and short fades for effects. All files in `assets/audio/` are stereo Vorbis at 44.1 kHz. Playback uses only the checked-in clips.
+
+| File | Use | Approximate duration |
+| --- | --- | --- |
+| `forest.ogg` | Forest ambience | 15 s |
+| `window.ogg` | Window Nook ambience | 15 s |
+| `rain.ogg` | Rainforest ambience | 13 s |
+| `pour.ogg` | Manual watering | 1.65 s |
+| `bell.ogg` | Discovery and welcome | 1.45 s |
 
 ## License and provenance record
 

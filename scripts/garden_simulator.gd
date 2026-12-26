@@ -84,7 +84,7 @@ static func advance_to(
 				float(floori(current_time) + 1),
 			)
 
-		var eligible_pairs := _get_eligible_pairs(state, tuning, capacity, catalog)
+		var eligible_pairs := get_eligible_pairs(state, tuning, capacity, catalog)
 		_cleanup_ineligible_pair_progress(state, eligible_pairs)
 		var next_event_time := minf(end_time, batch_checkpoint_time)
 
@@ -231,6 +231,7 @@ static func apply_watering(state: GameState, tuning: MvpTuning) -> void:
 			state.active_environment_id,
 			state.last_simulated_unix_seconds,
 		)
+	state.water_memory.begin()
 	var direct_water_dose := maxf(tuning.water_level_per_press, 0.0)
 	state.water_level = clampf(
 		state.water_level + direct_water_dose,
@@ -267,6 +268,7 @@ static func apply_watering(state: GameState, tuning: MvpTuning) -> void:
 			1.0,
 		)
 		plant.add_direct_water_exposure(exposure)
+		plant.water_memory.begin()
 
 
 static func get_submersion_fraction(
@@ -282,16 +284,8 @@ static func get_submersion_fraction(
 
 
 static func get_water_state_label(state: GameState, tuning: MvpTuning) -> String:
-	if state.water_level >= 0.98:
-		return "Submerged"
-	var highest_wetness: float = 0.0
-	for plant in state.plants:
-		highest_wetness = maxf(highest_wetness, plant.wetness)
-	if highest_wetness >= tuning.extreme_wetness_threshold:
-		return "Very wet"
-	if state.water_level > 0.05 or highest_wetness > 0.15:
-		return "Moist"
-	return "Dry"
+	# Use the same effective water as the natural discovery clues.
+	return String(get_jar_cultivation_profile(state, tuning).water_state).capitalize()
 
 
 static func _advance_continuous(
@@ -336,11 +330,13 @@ static func _advance_continuous(
 		starting_water_level - water_loss_per_second * water_present_seconds,
 		0.0,
 	)
-	state.cultivation_water_level_seconds += (
+	var water_integral := (
 		(starting_water_level + water_level_after_present_interval)
 		* 0.5
 		* water_present_seconds
 	)
+	state.cultivation_water_level_seconds += water_integral
+	state.water_memory.add(elapsed_seconds, water_integral, water_integral)
 	if starting_water_level >= tuning.extreme_wetness_threshold:
 		var extreme_seconds := elapsed_seconds
 		if water_loss_per_second > 0.0:
@@ -359,7 +355,13 @@ static func _advance_continuous(
 	)
 
 	for plant in state.plants:
+		var before := plant.get_lifecycle_stage(tuning)
 		plant.lifecycle_elapsed_seconds += elapsed_seconds
+		var after := plant.get_lifecycle_stage(tuning)
+		if before == PlantState.LifecycleStage.YOUNG and after != before:
+			state.grew_up += 1
+		if after == PlantState.LifecycleStage.OLD and after != before:
+			state.grew_old += 1
 		plant.add_light_exposure(sunlight_seconds, moonlight_seconds)
 		var water_exposure := _advance_plant_wetness(
 			plant,
@@ -369,6 +371,11 @@ static func _advance_continuous(
 			maxf(tuning.wetness_decay_per_second, 0.0) * evaporation_modifier,
 			maxf(tuning.submerged_wetting_per_second, 0.0),
 			tuning.plant_water_footprint_height,
+		)
+		plant.water_memory.add(
+			elapsed_seconds,
+			float(water_exposure.wetness_seconds),
+			float(water_exposure.submerged_fraction_seconds),
 		)
 		plant.add_wetness_exposure(float(water_exposure.wetness_seconds))
 		plant.add_submerged_fraction_exposure(
@@ -696,7 +703,8 @@ static func _get_submersion_for_level(
 	)
 
 
-static func _get_eligible_pairs(
+## Shared by the elapsed-time solver and the in-jar pairing indicator.
+static func get_eligible_pairs(
 	state: GameState,
 	tuning: MvpTuning,
 	capacity: int,
@@ -707,11 +715,11 @@ static func _get_eligible_pairs(
 		return pairs
 	for first_index in state.plants.size():
 		var first := state.plants[first_index]
-		if not _can_reproduce(first, tuning):
+		if not can_reproduce(first, tuning):
 			continue
 		for second_index in range(first_index + 1, state.plants.size()):
 			var second := state.plants[second_index]
-			if not _can_reproduce(second, tuning):
+			if not can_reproduce(second, tuning):
 				continue
 			if not _plants_have_reproduction_contact(first, second, tuning, catalog):
 				continue
@@ -757,7 +765,7 @@ static func _plants_have_reproduction_contact(
 		second_definition.visual,
 		canonical_bounds,
 	)
-	return _convex_polygons_overlap(first_polygon, second_polygon)
+	return _convex_polygons_overlap(first_polygon, second_polygon, tuning.contact_tolerance_pixels)
 
 
 static func _has_legacy_contact(
@@ -811,12 +819,13 @@ static func _get_canonical_hitbox_polygon(
 static func _convex_polygons_overlap(
 	first: PackedVector2Array,
 	second: PackedVector2Array,
+	tolerance: float,
 ) -> bool:
 	if first.size() < 3 or second.size() < 3:
 		return false
 	return (
-		_not_separated_on_any_axis(first, first, second)
-		and _not_separated_on_any_axis(second, first, second)
+		_not_separated_on_any_axis(first, first, second, tolerance)
+		and _not_separated_on_any_axis(second, first, second, tolerance)
 	)
 
 
@@ -824,6 +833,7 @@ static func _not_separated_on_any_axis(
 	axis_source: PackedVector2Array,
 	first: PackedVector2Array,
 	second: PackedVector2Array,
+	tolerance: float,
 ) -> bool:
 	for point_index in axis_source.size():
 		var edge := (
@@ -835,7 +845,7 @@ static func _not_separated_on_any_axis(
 		var axis := Vector2(-edge.y, edge.x).normalized()
 		var first_range := _project_polygon(first, axis)
 		var second_range := _project_polygon(second, axis)
-		if first_range.y < second_range.x - 0.01 or second_range.y < first_range.x - 0.01:
+		if first_range.y < second_range.x - tolerance or second_range.y < first_range.x - tolerance:
 			return false
 	return true
 
@@ -850,11 +860,19 @@ static func _project_polygon(points: PackedVector2Array, axis: Vector2) -> Vecto
 	return Vector2(minimum, maximum)
 
 
-static func _can_reproduce(plant: PlantState, tuning: MvpTuning) -> bool:
+static func can_reproduce(plant: PlantState, tuning: MvpTuning) -> bool:
 	return (
 		plant.get_lifecycle_stage(tuning) == PlantState.LifecycleStage.ADULT
 		and plant.reproduction_count < plant.reproduction_limit
 	)
+
+
+static func refresh_pairs(
+	state: GameState, tuning: MvpTuning, capacity: int, catalog: ContentCatalog,
+) -> Array[Dictionary]:
+	var pairs := get_eligible_pairs(state, tuning, capacity, catalog)
+	_cleanup_ineligible_pair_progress(state, pairs)
+	return pairs
 
 
 static func _cleanup_ineligible_pair_progress(
@@ -899,7 +917,7 @@ static func _attempt_reproduction(
 ) -> void:
 	if state.plants.size() >= capacity:
 		return
-	if not _can_reproduce(first, tuning) or not _can_reproduce(second, tuning):
+	if not can_reproduce(first, tuning) or not can_reproduce(second, tuning):
 		return
 
 	var chance := tuning.reproduction_base_success_chance
@@ -951,7 +969,7 @@ static func _attempt_reproduction(
 	)
 	state.spawn_plant_with_context(
 		offspring_variant,
-		(midpoint + jitter).clamp(Vector2(0.08, 0.08), Vector2(0.92, 0.92)),
+		open_position(state, tuning, midpoint + jitter),
 		event_unix_seconds,
 		tuning,
 		PlantState.SOURCE_REPRODUCTION,
@@ -961,6 +979,31 @@ static func _attempt_reproduction(
 	)
 	first.reproduction_count += 1
 	second.reproduction_count += 1
+
+
+## Keep births visible and prevent accidental chains of overlapping siblings.
+## Prefer a free spot near the parents, falling back to the largest sampled gap.
+static func open_position(
+	state: GameState, tuning: MvpTuning, near: Vector2 = Vector2(-1, -1),
+) -> Vector2:
+	var bounds := tuning.reproduction_canonical_plant_bounds_size
+	var best := Vector2(0.5, 0.5)
+	var best_score := -INF
+	for sample in maxi(1, tuning.spawn_placement_samples):
+		var candidate := Vector2(
+			state.roll_float_range(0.13, 0.87),
+			state.roll_float_range(0.18, 0.86),
+		)
+		var distance := INF
+		for resident in state.plants:
+			distance = minf(distance, ((candidate - resident.position_normalized) * bounds).length())
+		var score := minf(distance, 115.0)
+		if near.x >= 0.0:
+			score -= ((candidate - near) * bounds).length() * 0.06
+		if score > best_score:
+			best_score = score
+			best = candidate
+	return best
 
 
 static func _attempt_environmental_spawn(
@@ -981,8 +1024,9 @@ static func _attempt_environmental_spawn(
 		chance *= jar_definition.spawn_modifier
 	if environment_definition != null:
 		chance *= environment_definition.spawn_modifier
-	if state.roll_float() > clampf(chance, 0.0, 1.0):
+	if not state.first_arrival_pending and state.roll_float() > clampf(chance, 0.0, 1.0):
 		return
+	state.first_arrival_pending = false
 
 	var variant_id := PlantState.BASE_VARIANT_ID
 	var birth_recipe_id: StringName = &""
@@ -1005,10 +1049,7 @@ static func _attempt_environmental_spawn(
 		variant_id = recipe_result.variant_id
 		birth_recipe_id = recipe_result.recipe_id
 
-	var spawn_center := Vector2(
-		state.roll_float_range(0.14, 0.86),
-		state.roll_float_range(0.30, 0.86),
-	)
+	var spawn_center := open_position(state, tuning)
 	state.spawn_plant_with_context(
 		variant_id,
 		spawn_center,
@@ -1079,10 +1120,15 @@ static func get_jar_cultivation_profile(
 			0.0,
 			1.0,
 		)
+	average_water_level = state.water_memory.moisture(state.water_level, average_water_level, tuning)
+	var day_share := _recent_day_share(
+		state.cultivation_segment_started_at_unix_seconds, segment_seconds,
+		state.cultivation_sunlight_seconds, state.simulation_timezone_bias_minutes, tuning,
+	)
 	var profile := _make_cultivation_profile(
 		segment_seconds,
-		state.cultivation_sunlight_seconds,
-		state.cultivation_moonlight_seconds,
+		segment_seconds * day_share,
+		segment_seconds * (1.0 - day_share),
 		average_water_level,
 		average_water_level,
 		tuning,
@@ -1091,11 +1137,26 @@ static func get_jar_cultivation_profile(
 	return profile
 
 
+static func _recent_day_share(
+	start: int, duration: float, sunlight: float, bias: int, tuning: MvpTuning,
+) -> float:
+	if duration <= PROFILE_EPSILON:
+		return 0.0
+	if duration <= tuning.light_memory_seconds:
+		return sunlight / duration
+	var end := float(start) + duration
+	var light := EnvironmentProvider.get_light_durations_between(
+		end - tuning.light_memory_seconds, end, tuning.day_start_hour, tuning.day_end_hour, bias,
+	)
+	return float(light.sunlight_seconds) / tuning.light_memory_seconds
+
+
 ## Reproduction averages each parent's normalized segment profile. Both parents
 ## must independently have a fully settled minimum-length cultivation segment.
 static func get_parent_cultivation_profile(
 	parents: Array[PlantState],
 	tuning: MvpTuning,
+	timezone_bias: int = 0,
 ) -> Dictionary:
 	if parents.size() != 2:
 		return _make_unready_cultivation_profile()
@@ -1120,20 +1181,19 @@ static func get_parent_cultivation_profile(
 		average_segment_seconds += segment_seconds / float(parents.size())
 		if segment_seconds <= PROFILE_EPSILON:
 			continue
-		average_day_share += (
-			parent.cultivation_sunlight_seconds / segment_seconds / float(parents.size())
+		var day := _recent_day_share(
+			parent.cultivation_segment_started_at_unix_seconds, segment_seconds,
+			parent.cultivation_sunlight_seconds, timezone_bias, tuning,
 		)
-		average_night_share += (
-			parent.cultivation_moonlight_seconds / segment_seconds / float(parents.size())
+		average_day_share += day * 0.5
+		average_night_share += (1.0 - day) * 0.5
+		average_wetness += 0.5 * parent.water_memory.moisture(
+			parent.wetness, parent.cultivation_wetness_seconds / segment_seconds, tuning,
 		)
-		average_wetness += (
-			parent.cultivation_wetness_seconds / segment_seconds / float(parents.size())
-		)
-		average_submerged_fraction += (
-			parent.cultivation_submerged_fraction_seconds
-			/ segment_seconds
-			/ float(parents.size())
-		)
+		var submerged := parent.cultivation_submerged_fraction_seconds / segment_seconds
+		if parent.water_memory.seconds >= 0.0:
+			submerged = parent.water_memory.submerged_seconds / maxf(parent.water_memory.seconds, PROFILE_EPSILON)
+		average_submerged_fraction += submerged * 0.5
 	var profile := _make_cultivation_profile_from_shares(
 		average_segment_seconds,
 		average_day_share,
@@ -1261,7 +1321,7 @@ static func _choose_recipe_mutation(
 	if catalog == null:
 		return fallback_result
 	var profile := (
-		get_parent_cultivation_profile(parents, tuning)
+		get_parent_cultivation_profile(parents, tuning, state.simulation_timezone_bias_minutes)
 		if source == PlantState.SOURCE_REPRODUCTION
 		else get_jar_cultivation_profile(state, tuning)
 	)
@@ -1280,28 +1340,10 @@ static func _choose_recipe_mutation(
 			or String(recipe.target_variant_id).is_empty()
 			or catalog.get_variant(recipe.target_variant_id) == null
 			or not recipe.supports_source(source)
-			or recipe.weight <= 0.0
+			or recipe.weight <= 0.0 or recipe.expression_chance <= 0.0
 		):
 			continue
-		if (
-			not String(recipe.required_environment_id).is_empty()
-			and recipe.required_environment_id != state.active_environment_id
-		):
-			continue
-		if (
-			not String(recipe.required_light_state).is_empty()
-			and recipe.required_light_state != StringName(profile.light_state)
-		):
-			continue
-		if (
-			not String(recipe.required_water_state).is_empty()
-			and not _profile_matches_water_requirement(
-				profile,
-				recipe.required_water_state,
-			)
-		):
-			continue
-		if not _parents_satisfy_recipe(parents, recipe.required_parent_variant_ids):
+		if recipe_gap(recipe, profile, parents) != &"":
 			continue
 		eligible_recipes.append(recipe)
 		total_weight += recipe.weight
@@ -1312,6 +1354,8 @@ static func _choose_recipe_mutation(
 	for recipe in eligible_recipes:
 		selection -= recipe.weight
 		if selection <= 0.0:
+			if recipe.expression_chance < 1.0 and state.roll_float() >= recipe.expression_chance:
+				return fallback_result
 			return {
 				"variant_id": recipe.target_variant_id,
 				"recipe_id": recipe.id,
@@ -1319,13 +1363,65 @@ static func _choose_recipe_mutation(
 	return fallback_result
 
 
+## The collection, jar hints and births must all agree about a match.
+## An empty reason means the conditions allow a roll, never a promise.
+static func recipe_gap(
+	recipe: PlantMutationRecipe, profile: Dictionary, parents: Array[PlantState],
+) -> StringName:
+	if recipe.required_environment_id != &"" and recipe.required_environment_id != profile.environment_id:
+		return &"place"
+	if not _parents_satisfy_recipe(parents, recipe.required_parent_variant_ids):
+		return &"parents"
+	if not profile.ready:
+		return &"settling"
+	if recipe.required_light_state != &"" and recipe.required_light_state != profile.light_state:
+		return &"light"
+	if recipe.required_water_state != &"" and not _profile_matches_water_requirement(
+		profile, recipe.required_water_state,
+	):
+		return &"water"
+	return &""
+
+
+static func clue_for(
+	state: GameState, tuning: MvpTuning, catalog: ContentCatalog, target: StringName,
+) -> Dictionary:
+	var jar := catalog.get_jar(state.active_jar_id)
+	if jar == null:
+		return {}
+	for recipe in tuning.mutation_recipes:
+		if (recipe == null or recipe.target_variant_id != target
+				or recipe.weight <= 0.0 or recipe.expression_chance <= 0.0):
+			continue
+		var profile := get_jar_cultivation_profile(state, tuning)
+		var reason := recipe_gap(recipe, profile, [])
+		if reason != &"place" and state.plants.size() >= jar.capacity:
+			reason = &"full"
+		elif reason != &"place" and recipe.allows_reproduction:
+			var pairs := get_eligible_pairs(state, tuning, jar.capacity, catalog)
+			if not recipe.allows_environmental:
+				reason = &"pair" if recipe.required_parent_variant_ids.is_empty() else &"parents"
+			for pair in pairs:
+				if reason == &"":
+					break
+				var parents: Array[PlantState] = [pair.first, pair.second]
+				var pair_profile := get_parent_cultivation_profile(
+					parents, tuning, state.simulation_timezone_bias_minutes,
+				)
+				var gap := recipe_gap(recipe, pair_profile, parents)
+				if gap == &"parents" or (recipe.allows_environmental and gap != &""):
+					continue
+				reason = gap
+				profile = pair_profile
+		return {"reason": reason, "recipe": recipe, "profile": profile}
+	return {}
+
+
 static func _profile_matches_water_requirement(
 	profile: Dictionary,
 	required_water_state: StringName,
 ) -> bool:
-	if required_water_state == PlantMutationRecipe.WATER_SUBMERGED:
-		return bool(profile.is_submerged)
-	return required_water_state == StringName(profile.moisture_state)
+	return required_water_state == StringName(profile.water_state)
 
 
 static func _parents_satisfy_recipe(

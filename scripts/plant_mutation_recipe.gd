@@ -13,7 +13,9 @@ const WATER_SUBMERGED: StringName = &"submerged"
 ## The tuning resource owns the shared categorical thresholds.
 @export var id: StringName = &""
 @export var target_variant_id: StringName = &""
+## Weight chooses between matches. Chance still applies when this is the only match.
 @export_range(0.0, 1000.0, 0.01, "or_greater") var weight: float = 1.0
+@export_range(0.0, 1.0, 0.01) var expression_chance: float = 1.0
 
 @export_group("Allowed Birth Sources")
 @export var allows_environmental: bool = true
