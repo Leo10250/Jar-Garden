@@ -184,6 +184,16 @@ These are deterministic simulation samples with the prototype Resources. They me
 - **Jars and places.** In 200 starts per combination at 09:00 plus offsets of 0–199 seconds, with one pour and the same pair together, 11.5–16.5% of clear jars filled within eight hours. No moss jars filled. Forest visitors averaged 2.77 in clear glass and 2.23 in moss. A single pour yielded no rainforest discoveries in this sample, so the stall points players toward deeper water.
 - **Mobile interaction.** The Android emulator exercised actual touch input, cold restart, welcome, pairing, favorites, photos and system Back. It used the OpenGL fallback because the emulator's Vulkan queue failed to present. Desktop rendering used the Mobile renderer. Physical iOS and Android testing remains open.
 
+## Phase 7.5 — Browser Demo and GitHub Pages
+
+**Status: Implemented**
+
+- The README links to a portrait web build with desktop mouse and mobile touch controls.
+- Browser-local saves, return progress, audio and photos use the same game systems as mobile.
+- Pull requests to `main` and pushes to `main` run canonical validation, a release export and browser tests. Only a passing push build on `main` publishes to GitHub Pages.
+
+Physical iOS Safari and Android testing remain part of device validation.
+
 ## Phase 8 — Real Weather
 
 **Status: Deferred**

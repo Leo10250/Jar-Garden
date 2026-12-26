@@ -58,6 +58,7 @@ var _return_pending := false
 var _away_seconds := 0
 var _guide_shows_other_garden := false
 var _paused_at: int = 0
+var _tab_listener: JavaScriptObject
 var _last_back_ms := -BACK_REPEAT_MS
 var _spotlight: Array[String] = []
 var _spotlight_until := 0
@@ -107,6 +108,16 @@ func _ready() -> void:
 	simulation_timer.wait_time = tuning.foreground_tick_seconds
 	autosave_timer.wait_time = tuning.autosave_interval_seconds
 	_initialize_game()
+	if OS.has_feature("web"):
+		# A hidden tab can stop receiving frames without a native pause notification.
+		_tab_listener = JavaScriptBridge.create_callback(_on_tab_visibility_changed)
+		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _tab_listener)
+		if not OS.is_userfs_persistent():
+			_show_toast(tr("WEB_TEMPORARY_SAVE"))
+
+
+func _on_tab_visibility_changed(_args: Array) -> void:
+	_set_away(JavaScriptBridge.get_interface("document").hidden)
 
 
 func _notification(what: int) -> void:
@@ -131,10 +142,17 @@ func _notification(what: int) -> void:
 	if not _is_initialized:
 		return
 	if what == NOTIFICATION_APPLICATION_PAUSED:
+		_set_away(true)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_set_away(false)
+
+
+func _set_away(away: bool) -> void:
+	if away:
 		_checkpoint_and_save(true)
 		_paused_at = game_state.last_simulated_unix_seconds
 		sounds.pause_ambience(true)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+	else:
 		sounds.pause_ambience(false)
 		_away_seconds = int(Time.get_unix_time_from_system()) - _paused_at if _paused_at > 0 else 0
 		_return_pending = _away_seconds >= 30
@@ -144,6 +162,9 @@ func _notification(what: int) -> void:
 
 
 func _exit_tree() -> void:
+	if _tab_listener != null:
+		JavaScriptBridge.get_interface("document").removeEventListener("visibilitychange", _tab_listener)
+		_tab_listener = null
 	if _is_initialized and _saving_enabled:
 		_checkpoint_and_save(true)
 

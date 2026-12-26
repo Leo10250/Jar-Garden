@@ -6,6 +6,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "WEB_TEMPORARY_SAVE"
+msgstr "浏览器无法保存数据，关闭页面后花园进度将丢失。"
+
 msgid "UI_STALL_KICKER"
 msgstr "你的花园"
 

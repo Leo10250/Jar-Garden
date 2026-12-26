@@ -279,6 +279,16 @@ Art provenance and deterministic preparation details belong in `assets/ART_ASSET
 
 Responsive behavior is covered at multiple portrait viewport sizes and with enlarged UI text.
 
+## Browser demo
+
+The Web preset in `export_presets.cfg` exports the same main scene and resources with a single-threaded WebAssembly template. Web settings in `project.godot` select Compatibility rendering and streamed audio. The native targets keep their existing defaults.
+
+`web/shell.html` owns the responsive portrait canvas, desktop help and fullscreen controls, and English and Simplified Chinese startup messages. `main.gd` connects browser tab visibility to the same checkpoint and catch-up code used for mobile pause and resume. `LocalSave` and the photo album continue using `user://`, backed by IndexedDB in the browser.
+
+After canonical validation, `tools/export_web.sh` prepares the game and its page assets. `tools/test_web.cjs` runs the exported game under its project URL prefix in isolated Chrome contexts. It verifies portrait sizing and checks the persisted water level after two pours separated by a reload. Playwright is only a test dependency.
+
+Windows editor imports run serially because Godot 4.7.1 intermittently crashed on clean parallel imports. This setting only affects asset preparation.
+
 ## Test Architecture
 
 Repository test scripts are standalone `SceneTree` entrypoints that exit 0 on success and nonzero on failure. This makes them directly runnable by agents/CI without an external testing framework.

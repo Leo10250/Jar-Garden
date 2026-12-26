@@ -1,8 +1,21 @@
-[gd_resource type="Theme" load_steps=35 format=3]
+[gd_resource type="Theme" load_steps=39 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-Regular.ttf" id="1_font_regular"]
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-SemiBold.ttf" id="2_font_semibold"]
 [ext_resource type="FontFile" path="res://assets/fonts/Nunito-Bold.ttf" id="3_font_bold"]
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansSC-JarGarden.ttf" id="4_chinese"]
+
+[sub_resource type="FontVariation" id="Font_regular"]
+base_font = ExtResource("1_font_regular")
+fallbacks = Array[Font]([ExtResource("4_chinese")])
+
+[sub_resource type="FontVariation" id="Font_semibold"]
+base_font = ExtResource("2_font_semibold")
+fallbacks = Array[Font]([ExtResource("4_chinese")])
+
+[sub_resource type="FontVariation" id="Font_bold"]
+base_font = ExtResource("3_font_bold")
+fallbacks = Array[Font]([ExtResource("4_chinese")])
 
 [sub_resource type="StyleBoxFlat" id="StyleBox_modal"]
 bg_color = Color(0.976, 0.949, 0.886, 0.99)
@@ -352,7 +365,7 @@ corner_radius_bottom_right = 12
 corner_radius_bottom_left = 12
 
 [resource]
-default_font = ExtResource("1_font_regular")
+default_font = SubResource("Font_regular")
 default_font_size = 18
 LineEdit/styles/normal = SubResource("StyleBox_name")
 LineEdit/styles/focus = SubResource("StyleBox_segment_focus")
@@ -361,7 +374,7 @@ LineEdit/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 LineEdit/colors/font_placeholder_color = Color(0.263, 0.388, 0.318, 1)
 LineEdit/colors/caret_color = Color(0.086, 0.227, 0.176, 1)
 JournalButton/base_type = &"Button"
-JournalButton/fonts/font = ExtResource("3_font_bold")
+JournalButton/fonts/font = SubResource("Font_bold")
 JournalButton/font_sizes/font_size = 23
 JournalButton/styles/normal = SubResource("StyleBox_action_normal")
 JournalButton/styles/hover = SubResource("StyleBox_action_hover")
@@ -373,14 +386,14 @@ GuideButton/styles/normal = SubResource("StyleBox_hud_chip")
 GuideButton/styles/hover = SubResource("StyleBox_hud_chip")
 GuideButton/styles/pressed = SubResource("StyleBox_action_pressed")
 GuideButton/styles/focus = SubResource("StyleBox_segment_focus")
-GuideButton/fonts/font = ExtResource("2_font_semibold")
+GuideButton/fonts/font = SubResource("Font_semibold")
 GuideButton/font_sizes/font_size = 19
 JournalTitle/base_type = &"Label"
-JournalTitle/fonts/font = ExtResource("3_font_bold")
+JournalTitle/fonts/font = SubResource("Font_bold")
 JournalTitle/font_sizes/font_size = 24
 JournalTitle/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 JournalBody/base_type = &"Label"
-JournalBody/fonts/font = ExtResource("2_font_semibold")
+JournalBody/fonts/font = SubResource("Font_semibold")
 JournalBody/font_sizes/font_size = 19
 JournalBody/colors/font_color = Color(0.226, 0.352, 0.279, 1)
 Label/colors/font_color = Color(0.086, 0.227, 0.176, 1)
@@ -445,7 +458,7 @@ HudChip/base_type = &"Button"
 HudChip/colors/font_color = Color(0.086, 0.227, 0.176, 1)
 HudChip/colors/font_hover_color = Color(0.086, 0.227, 0.176, 1)
 HudChip/colors/font_pressed_color = Color(0.086, 0.227, 0.176, 1)
-HudChip/fonts/font = ExtResource("2_font_semibold")
+HudChip/fonts/font = SubResource("Font_semibold")
 HudChip/font_sizes/font_size = 18
 HudChip/styles/normal = SubResource("StyleBox_hud_chip")
 HudChip/styles/hover = SubResource("StyleBox_hud_chip")
@@ -456,7 +469,7 @@ WaterDockButton/colors/font_color = Color(0.043, 0.18, 0.208, 1)
 WaterDockButton/colors/font_hover_color = Color(0.043, 0.18, 0.208, 1)
 WaterDockButton/colors/font_pressed_color = Color(1, 0.984, 0.941, 1)
 WaterDockButton/colors/font_disabled_color = Color(0.365, 0.412, 0.357, 1)
-WaterDockButton/fonts/font = ExtResource("3_font_bold")
+WaterDockButton/fonts/font = SubResource("Font_bold")
 WaterDockButton/font_sizes/font_size = 25
 WaterDockButton/styles/normal = SubResource("StyleBox_water_dock_normal")
 WaterDockButton/styles/hover = SubResource("StyleBox_water_dock_hover")
@@ -468,7 +481,7 @@ StallDockButton/colors/font_color = Color(0.22, 0.098, 0.063, 1)
 StallDockButton/colors/font_hover_color = Color(0.22, 0.098, 0.063, 1)
 StallDockButton/colors/font_pressed_color = Color(1, 0.984, 0.941, 1)
 StallDockButton/colors/font_disabled_color = Color(0.365, 0.412, 0.357, 1)
-StallDockButton/fonts/font = ExtResource("3_font_bold")
+StallDockButton/fonts/font = SubResource("Font_bold")
 StallDockButton/font_sizes/font_size = 25
 StallDockButton/styles/normal = SubResource("StyleBox_stall_dock_normal")
 StallDockButton/styles/hover = SubResource("StyleBox_stall_dock_hover")
@@ -479,11 +492,11 @@ ToastPanel/base_type = &"PanelContainer"
 ToastPanel/styles/panel = SubResource("StyleBox_toast")
 StallTitleLabel/base_type = &"Label"
 StallTitleLabel/colors/font_color = Color(1, 0.984, 0.941, 1)
-StallTitleLabel/fonts/font = ExtResource("3_font_bold")
+StallTitleLabel/fonts/font = SubResource("Font_bold")
 StallTitleLabel/font_sizes/font_size = 30
 StallKickerLabel/base_type = &"Label"
 StallKickerLabel/colors/font_color = Color(0.722, 0.839, 0.682, 1)
-StallKickerLabel/fonts/font = ExtResource("2_font_semibold")
+StallKickerLabel/fonts/font = SubResource("Font_semibold")
 StallKickerLabel/font_sizes/font_size = 14
 StallHeaderSubtitle/base_type = &"Label"
 StallHeaderSubtitle/colors/font_color = Color(0.824, 0.898, 0.788, 1)
@@ -493,7 +506,7 @@ StallSummaryLabel/colors/font_color = Color(0.957, 0.929, 0.827, 1)
 StallSummaryLabel/font_sizes/font_size = 17
 StallCardTitle/base_type = &"Label"
 StallCardTitle/colors/font_color = Color(0.086, 0.227, 0.176, 1)
-StallCardTitle/fonts/font = ExtResource("3_font_bold")
+StallCardTitle/fonts/font = SubResource("Font_bold")
 StallCardTitle/font_sizes/font_size = 21
 StallCardSubtitle/base_type = &"Label"
 StallCardSubtitle/colors/font_color = Color(0.263, 0.388, 0.318, 1)

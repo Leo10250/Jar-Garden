@@ -39,9 +39,9 @@ Never preserve stale documentation merely because it calls itself a source of tr
 ## Core Technical Constraints
 
 - Engine: Godot 4.7.x.
-- Renderer: Mobile.
+- Renderer: Mobile for native builds, Compatibility for the web demo.
 - Language: GDScript, not C#.
-- Targets: iOS and Android.
+- Targets: iOS and Android, plus a browser demo.
 - Orientation: portrait.
 - Core game: offline-first, single-player.
 - Do not add backend services, accounts, multiplayer, cloud saves, analytics, ads, networking libraries, or other online dependencies unless explicitly requested.
@@ -191,6 +191,8 @@ Both wrappers implement the same contract:
 If Godot is installed somewhere not on PATH, set `GODOT_BIN` to the executable path. Do not claim validation passed if the command was not run successfully.
 
 Documentation-only changes that cannot affect Godot parsing may be reviewed without executing Godot, but any validator changes themselves must be inspected carefully and should be executed in a local checkout before merge when Godot is available.
+
+Web changes also use the release export and browser smoke test described in `README.md` and `.github/workflows/pages.yml`. Keep browser tooling out of runtime dependencies.
 
 ## Documentation Ownership
 

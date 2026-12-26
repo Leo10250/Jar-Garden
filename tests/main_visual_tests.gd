@@ -275,6 +275,20 @@ func _test_environment_art_resources() -> void:
 
 
 func _test_translation_resources() -> void:
+	# Web builds can't look up the host's system fonts.
+	var theme: Theme = load("res://resources/ui_theme.tres")
+	var chinese: FontFile = load("res://assets/fonts/NotoSansSC-JarGarden.ttf")
+	for font in [theme.default_font, theme.get_font("font", "HudChip"), theme.get_font("font", "JournalTitle")]:
+		_expect(chinese in font.fallbacks, "All theme weights include the Chinese font.")
+	var translated: Translation = load("res://localization/zh_CN.po")
+	var messages := translated.get_translated_message_list()
+	_expect(not messages.is_empty(), "Translation checks have Chinese messages to validate.")
+	for message in messages:
+		for i in message.length():
+			var code := message.unicode_at(i)
+			if code > 127:
+				_expect(chinese.has_char(code), "Bundled font includes %s." % message[i])
+
 	var configured: PackedStringArray = ProjectSettings.get_setting(
 		"internationalization/locale/translations",
 		PackedStringArray(),

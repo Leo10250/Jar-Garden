@@ -6,6 +6,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+msgid "WEB_TEMPORARY_SAVE"
+msgstr "Browser storage is unavailable. This garden will only last for this session."
+
 msgid "UI_STALL_KICKER"
 msgstr "YOUR GARDEN"
 

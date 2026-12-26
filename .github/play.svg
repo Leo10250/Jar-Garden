@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="206" height="50" viewBox="0 0 206 50" role="img" aria-labelledby="title">
+  <title id="title">Play in Browser</title>
+  <rect x="1" y="1" width="204" height="48" rx="24" fill="#174533" stroke="#91bf84" stroke-width="2"/>
+  <circle cx="28" cy="25" r="15" fill="#f8dfa0"/>
+  <path d="M25 18.5 35 25l-10 6.5Z" stroke-linejoin="round" stroke="#174533" stroke-width="2" fill="#174533"/>
+  <text x="55" y="31" font-family="system-ui, sans-serif" font-weight="700" font-size="17" fill="#fffbed">Play in Browser</text>
+</svg>

@@ -74,6 +74,14 @@ The original ten 512×512 plant PNGs and all background layers remain unchanged.
 
 The journal and camera icons in `assets/icons/` are original 40×40 SVG drawings. Godot draws the hearts, glass highlights, moss, decorations, markings, bubbles, glints and weather accents at runtime. Jar thumbnails use the same palette and moss drawing as the playable glass. The rounded water mask follows the glass while retaining the simulated waterline.
 
+## Browser presentation and type
+
+The browser page reuses the Leaf-Cap portrait, forest foreground and thumbnail, and Nunito Bold. The Play in Browser button in `.github/play.svg` is an original vector drawing for the README.
+
+Godot's Web export cannot use native system font fallback. All three UI font weights use `fonts/NotoSansSC-JarGarden.ttf` for missing glyphs. The subset contains non-ASCII characters from `localization/zh_CN.po` and the GB2312 Han characters for nicknames. It was derived from [Noto Sans SC](https://github.com/google/fonts/tree/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc) at weight 500 with FontTools 4.55.3. The source's SIL Open Font License is included in [NotoSansSC-OFL.txt](fonts/NotoSansSC-OFL.txt). The Nunito license is [OFL.txt](fonts/OFL.txt).
+
+To update coverage, download `NotoSansSC[wght].ttf` from the pinned revision, then run `python tools/prepare_web_font.py path/to/font.ttf` with that FontTools version. Reimport with Godot before validation.
+
 ## Local sound
 
 The Sound plugin generated an original 65-second ambience and effects recording for this prototype. Local preparation used an 80 Hz high-pass filter, clip-specific gain, one-second crossfades for loops and short fades for effects. All files in `assets/audio/` are stereo Vorbis at 44.1 kHz. Playback uses only the checked-in clips.

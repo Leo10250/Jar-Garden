@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e7edcf">
+  <title>$GODOT_PROJECT_NAME</title>
+  <link rel="icon" type="image/png" href="leaf_cap.png">
+  <style>
+    @font-face { font-family: Nunito; src: url("Nunito-Bold.ttf"); font-display: swap; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      color: #173f31;
+      background: #e7edcf;
+      font: 1rem/1.5 Nunito, system-ui, sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+    main {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right)
+               env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: grid;
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 20%, #fffae4, transparent 80%), #c9dab5;
+    }
+    #garden {
+      position: relative;
+      overflow: hidden;
+      width: min(100%, 66.6vh);
+      width: min(100%, 66.6dvh);
+      height: 100%;
+      min-height: 0;
+      background: #fcf5df;
+    }
+    canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+    #loading {
+      position: absolute;
+      inset: 0;
+      background: #fcf5df;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      text-align: center;
+      gap: 1rem;
+      padding: 1rem;
+    }
+    #loading img { width: min(40%, 145px); }
+    progress { width: min(65%, 220px); height: 10px; accent-color: #48785b; }
+    header, .leaves { display: none; }
+    button {
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: .55rem;
+      min-width: 48px;
+      min-height: 48px;
+      color: inherit;
+      background: #fffbeded;
+      border: 1px solid #33593238;
+      border-radius: 2rem;
+      padding: .65rem 1.25rem;
+      font: inherit;
+      cursor: pointer;
+      box-shadow: 0 3px 8px #274b3212;
+    }
+    button:hover { background: white; }
+    button:focus-visible { outline: 3px solid #39704e; }
+    dialog {
+      color: inherit;
+      border: 0;
+      border-radius: 24px;
+      margin: auto;
+      padding: 1.75rem;
+      max-width: min(90vw, 24rem);
+      background: #fffbed;
+    }
+    dialog::backdrop { background: #16392785; }
+    h2 { margin: 0; font-size: 1.5rem; }
+    dialog button { width: 100%; background: #bedab0; }
+    @media (min-width: 840px) and (min-aspect-ratio: 6/5) {
+      main { padding: 3vh 0; }
+      main::before {
+        content: "";
+        position: absolute;
+        z-index: -2;
+        inset: -32px;
+        background: url("thumbnail.png") center 45% / cover;
+        filter: blur(20px);
+        opacity: .55;
+      }
+      .leaves {
+        display: block;
+        position: absolute;
+        z-index: -1;
+        bottom: 0;
+        width: min(49vw, 46vh);
+        height: 100%;
+        background: url("front.png") no-repeat left bottom / 200% auto;
+      }
+      .left { left: 0; mask-image: linear-gradient(to right, black 64%, transparent); }
+      .right { right: 0; background-position: right bottom; mask-image: linear-gradient(to left, black 62%, transparent 86%); }
+      #garden {
+        width: 55vh;
+        border-radius: 24px;
+        outline: 5px solid #fffbed;
+        box-shadow: 0 16px 64px #29412640, 0 2px 12px #29412640;
+      }
+      header {
+        position: absolute;
+        top: clamp(20px, 4vh, 50px);
+        left: 3vw;
+        right: 3vw;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      h1 { display: flex; align-items: center; gap: .3em; margin: 0; font-size: clamp(1.25rem, 2vw, 2rem); }
+      h1 img { width: 1.9em; }
+      nav { display: flex; gap: 10px; }
+      #fullscreen { padding: 0; }
+    }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <main>
+    <div class="leaves left"></div>
+    <div class="leaves right"></div>
+    <header>
+      <h1><img src="leaf_cap.png" alt="">$GODOT_PROJECT_NAME</h1>
+      <nav>
+        <button id="help" data-copy="help"></button>
+        <button id="fullscreen" hidden>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/>
+          </svg>
+        </button>
+      </nav>
+    </header>
+    <section id="garden">
+      <canvas id="canvas" tabindex="0" aria-label="$GODOT_PROJECT_NAME"></canvas>
+      <div id="loading" role="status">
+        <img src="leaf_cap.png" alt="">
+        <noscript>Enable JavaScript to play Jar Garden.</noscript>
+        <span id="message" data-copy="loading"></span>
+        <progress></progress>
+        <button id="retry" data-copy="retry" hidden></button>
+      </div>
+    </section>
+    <dialog aria-labelledby="guide">
+      <h2 id="guide" data-copy="help"></h2>
+      <p data-copy="care"></p>
+      <p data-copy="discovery"></p>
+      <p data-copy="save"></p>
+      <form method="dialog"><button data-copy="back"></button></form>
+    </dialog>
+  </main>
+  <script src="$GODOT_URL"></script>
+  <script>
+    const languages = {
+      en: {
+        loading: "Growing your garden…", help: "How to play", back: "Back to the jar",
+        care: "Water the jar, then tap a blob to meet it. Drag two grown blobs together until a heart appears.",
+        discovery: "Find a silhouette in the Stall and pin its clue. Check your Journal when you come back to see who grew or arrived.",
+        save: "Your garden and photos stay in this browser. Clearing site data or ending a private session can erase them.",
+        full: "Enter fullscreen", exit: "Exit fullscreen", retry: "Try again",
+        unsupported: "This garden needs WebGL 2 and WebAssembly. Try a recent browser with graphics acceleration enabled.",
+        failed: "Your garden couldn’t load. Check your connection and try again."
+      },
+      zh: {
+        loading: "花园正在生长…", help: "玩法介绍", back: "回到罐子",
+        care: "给罐子浇水，点按团子认识它。把两个成年的团子拖到一起，直到出现爱心。",
+        discovery: "在摊位中找到剪影并固定线索。回来时翻开花园手记，看看谁长大了，有哪些新伙伴。",
+        save: "花园和照片只保存在此浏览器中。清除网站数据或结束隐私浏览可能会清除它们。",
+        full: "进入全屏", exit: "退出全屏", retry: "重试",
+        unsupported: "花园需要 WebGL 2 和 WebAssembly。请使用支持硬件加速的新版浏览器。",
+        failed: "花园加载失败，请检查网络连接后重试。"
+      }
+    };
+    const lang = navigator.language.startsWith("zh") ? "zh" : "en";
+    document.documentElement.lang = lang;
+    const copy = languages[lang];
+    for (const node of document.querySelectorAll("[data-copy]")) {
+      node.textContent = copy[node.dataset.copy];
+    }
+
+    const canvas = document.querySelector("canvas");
+    const dialog = document.querySelector("dialog");
+    document.querySelector("#help").onclick = () => dialog.showModal();
+    dialog.onclose = () => canvas.focus();
+    const full = document.querySelector("#fullscreen");
+    if (document.fullscreenEnabled) {
+      full.hidden = false;
+      const update = () => {
+        full.title = document.fullscreenElement ? copy.exit : copy.full;
+        full.setAttribute("aria-label", full.title);
+      };
+      update();
+      document.addEventListener("fullscreenchange", update);
+      full.onclick = async () => {
+        try {
+          if (document.fullscreenElement) await document.exitFullscreen();
+          else await document.querySelector("main").requestFullscreen();
+        } catch {
+          // Some browsers advertise fullscreen but block it in the current tab.
+          full.hidden = true;
+        }
+        canvas.focus();
+      };
+    }
+
+    // Godot's "None" resize policy keeps the canvas in its portrait frame.
+    function resize() {
+      const scale = Math.min(Math.max(window.devicePixelRatio || 1, 720 / canvas.clientWidth), 2);
+      const width = Math.round(canvas.clientWidth * scale);
+      const height = Math.round(canvas.clientHeight * scale);
+      if (width && height && (width !== canvas.width || height !== canvas.height)) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+    }
+    resize();
+    new ResizeObserver(resize).observe(document.querySelector("#garden"));
+
+    const loading = document.querySelector("#loading");
+    const progress = document.querySelector("progress");
+    const retry = document.querySelector("#retry");
+    function failure(message) {
+      loading.hidden = false;
+      document.querySelector("#message").textContent = message;
+      progress.hidden = true;
+      retry.hidden = false;
+      retry.onclick = () => location.reload();
+    }
+    async function play() {
+      if (Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED }).length) {
+        failure(copy.unsupported);
+        return;
+      }
+      const game = new Engine($GODOT_CONFIG);
+      await game.startGame({
+        canvas,
+        onProgress(current, total) {
+          if (total > 0) {
+            progress.max = total;
+            progress.value = current;
+          }
+        },
+        onExit() { failure(copy.failed); }
+      });
+      loading.hidden = true;
+    }
+    play().catch(error => {
+      console.error(error);
+      failure(copy.failed);
+    });
+  </script>
+</body>
+</html>

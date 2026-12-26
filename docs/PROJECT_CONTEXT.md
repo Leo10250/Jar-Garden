@@ -19,10 +19,10 @@ The core emotional promise is that actions taken earlier can produce a cute or s
 ## Stable Technology Choices
 
 - Engine: Godot 4.7.x.
-- Renderer: Mobile.
+- Renderer: Mobile on native targets. The browser demo uses WebGL 2 through the Compatibility renderer.
 - Language: GDScript.
 - Presentation: 2D.
-- Target platforms: iOS and Android.
+- Primary targets: iOS and Android. The same game is playable as a static web demo.
 - Orientation: portrait.
 - Version control: Git.
 - Core experience: single-player and offline-first.
@@ -73,6 +73,8 @@ The stable model is:
 2. On load/resume, calculate real elapsed time.
 3. Advance implemented simulation systems.
 4. Persist the resulting state locally.
+
+The browser demo runs locally after it loads. Saves and photos use browser storage on the current device. Clearing site data or ending a private session may erase them. Loading the page requires network access.
 
 No anti-cheat or clock-tampering system is required for the MVP unless explicitly requested.
 
